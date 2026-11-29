@@ -1413,5 +1413,19 @@
     "physicsModel": "指数減衰、吸収係数、半価層、遮蔽",
     "purpose": "放射線の種類と遮蔽材・厚さから透過率を比較する。",
     "lastReviewed": "2026-08-24"
+  },
+  {
+    "id": "coil-ring-induction",
+    "title": "円形コイルと金属リングの電磁誘導",
+    "category": "電磁気",
+    "route": "./simulators/coil-ring-induction/",
+    "standalone3D": true,
+    "originalSource": "coil-ring-induction",
+    "alternateSources": [],
+    "status": "3D教材",
+    "dependencies": [],
+    "physicsModel": "ビオ・サバールの法則、磁束の面積積分、ファラデーの法則とRL回路",
+    "purpose": "コイル電流とリングの位置を変え、磁束・誘導電流・磁場を立体図と断面で追う。",
+    "lastReviewed": "2026-11-29"
   }
 ]

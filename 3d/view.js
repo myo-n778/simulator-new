@@ -74,6 +74,7 @@
   }
   function endTime(){return scene.end ? scene.end(state) : scene.duration;}
   function render(){
+    if(!scene)return;
     const {width,height}=canvas.getBoundingClientRect();if(!width||!height)return;
     const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(width*dpr),h=Math.round(height*dpr);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -105,7 +106,8 @@
   }
   function load(){
     const requested=location.hash.slice(1);
-    const [id,name,cat]=topics.find(([key])=>key===requested)||topics[0];
+    const [id,name,cat,standalone]=topics.find(([key])=>key===requested)||topics[0];
+    if(standalone){location.replace(standalone);return;}
     stop();scene=scenes[id];choice.value=id;state={};readings.length=0;
     byId("controls").replaceChildren();byId("metrics").replaceChildren();byId("legend").replaceChildren();
     byId("title").textContent=name;document.title=name+"｜物理シミュレーター 3D版";

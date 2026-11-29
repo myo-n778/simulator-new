@@ -5,5 +5,6 @@ window.physics3DTopics = [
   ["electromagnetic-induction", "電磁誘導", "電磁気"],
   ["magnetic-field-current", "直線電流の磁場", "電磁気"],
   ["polarization", "偏光", "波動"],
-  ["xray-bragg", "ブラッグ反射", "原子"]
+  ["xray-bragg", "ブラッグ反射", "原子"],
+  ["coil-ring-induction", "円形コイルと金属リングの電磁誘導", "電磁気", "../simulators/coil-ring-induction/"]
 ];

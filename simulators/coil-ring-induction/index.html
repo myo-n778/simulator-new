@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101922"><title>円形コイルと金属リングの電磁誘導｜3D物理実験</title>
+<link rel="stylesheet" href="lab.css"><script defer src="field.js"></script><script defer src="physics.js"></script><script defer src="render.js"></script><script defer src="app.js"></script></head>
+<body><main>
+<header><div><a href="../../index.html">← 教材一覧</a><h1>円形コイルと金属リングの電磁誘導</h1></div><button id="full">全画面</button></header>
+<div class="layout">
+<section class="visual">
+<div class="toolbar" aria-label="観察視点"><div id="views"><button data-view="3d" aria-pressed="true">3D</button><button data-view="xy">xy 断面</button><button data-view="xz">xz 正面</button><button data-view="yz">yz 断面</button></div><div><button id="out" aria-label="縮小">−</button><button id="in" aria-label="拡大">＋</button><button id="homeView">初期視点</button></div></div>
+<div class="scene"><canvas id="world" tabindex="0" aria-label="コイルとリングの立体図。矢印キーまたはドラッグで視点を回転"></canvas><span id="viewNote"></span></div>
+<div class="legend"><span class="copper">● コイル</span><span class="gold">● リング</span><span class="blue">━ コイルの磁場</span><span class="pink">━ 誘導磁場</span><span class="green">→ 移動</span><span class="purple" id="sumLegend" hidden>━ 合成磁場</span></div>
+<div class="state"><b id="status"></b><span id="induction"></span></div>
+<div class="transport"><button id="play">再生</button><button id="step">1コマ進める</button><label>再生速度 <select id="speed"><option value=".25">0.25倍</option><option value=".5">0.5倍</option><option value="1" selected>1倍</option><option value="2">2倍</option></select></label><output id="clock">0.00 s</output><button id="reset">初期化</button></div>
+<section class="chart"><div><h2>電流・磁束の時間変化</h2><span>共通時間軸 · 各段は相対値</span></div><canvas id="graph" aria-label="I₁、Φ₁、dΦ₁/dt、V、I₂ の時系列"></canvas></section>
+</section>
+<aside>
+<section><h2>授業用プリセット</h2><div class="selectrow"><select id="preset" aria-label="授業用プリセット"></select><button id="run" class="primary">実行</button></div></section>
+<section><h2><i class="copper">●</i> 円形コイル</h2>
+<div class="buttons"><button id="on" class="warm">電流を流す</button><button id="off">電流を止める</button></div>
+<label for="set">設定電流 <output id="setVal"></output></label><input id="set" type="range" min=".2" max="2" step=".1" value="1">
+<label for="ramp">増減にかける時間 <output id="rampVal"></output></label><input id="ramp" type="range" min=".3" max="5" step=".1" value="1.5"></section>
+<section><h2><i class="gold">●</i> 金属リングの移動</h2><div id="coords"></div><div class="buttons"><button id="halt">その場で止める</button><label class="check"><input type="checkbox" id="drag">ドラッグで移動</label></div><p id="contact" role="status"></p></section>
+<details open><summary>磁場と座標の表示</summary><div id="toggles"></div><label class="check"><input id="projection" type="checkbox">断面の代わりに全体を投影</label></details>
+</aside></div>
+<div id="meters" aria-label="現在の物理量"></div>
+<details class="notes"><summary>計算方法と図の読み方</summary>
+<p>長さはコイル半径を1とし、リング半径は0.23です。両者の正の電流は＋y側から見て反時計回り、磁束の正の面法線も＋yです。⊙は手前、⊗は奥を示します。</p>
+<p>ビオ・サバールの法則で円周を192分割し、軸対称性を利用して磁場を補間しています。線状導体直近の発散は有限の芯で滑らかにしています。磁束 Φ₁ はリング円板上の480点で外部磁場のy成分を面積積分した値です。淡い円板と法線矢印はその符号付き磁束を表します。</p>
+<p>V = −dΦ₁/dt、L dI₂/dt + RI₂ = V。授業用の規格化モデルで R = 0.32、L = 0.16、減衰の時定数はシミュレーション時間で0.50 sです。各1/60秒の間で起電力を一定として回路を更新します。実物の時間や電流の絶対値は再現していません。図では十分に小さくなった磁場を非表示にします。</p>
+<p>青と赤の磁力線は、それぞれの電流がつくる磁場に沿います。紫の合成磁力線はベクトル和に沿って改めて計算します。断面から外れた電流源の磁場は、その面内の観測点での矢印と⊙・⊗で表示します。同じ観測点で複数の磁場を表示するときは、各色の⊙・⊗を横に並べます。全体の投影に切り替えると断面外の物体も見えます。</p>
+</details></main></body></html>

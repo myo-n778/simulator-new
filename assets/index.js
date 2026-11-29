@@ -52,7 +52,7 @@ function createCard(simulator) {
   const reStatus = document.createElement("span");
   reStatus.className = simulator.reRoute ? "re-status is-ready" : "re-status";
   reStatus.textContent = simulator.reRoute ? (simulator.reStatus ?? "リメイク版あり") : "リメイク準備中";
-  meta.append(reStatus);
+  if (!simulator.standalone3D) meta.append(reStatus);
 
   const sourceCount = document.createElement("span");
   const alternateCount = simulator.alternateSources?.length ?? 0;
@@ -73,7 +73,11 @@ function createCard(simulator) {
   originalLink.href = simulator.route;
   originalLink.textContent = "元版";
 
-  if (simulator.reRoute) {
+  if (simulator.standalone3D) {
+    originalLink.textContent = "3D実験を開く";
+    originalLink.classList.add("is-primary");
+    actions.append(originalLink);
+  } else if (simulator.reRoute) {
     const reLink = document.createElement("a");
     reLink.className = "variant-link";
     reLink.href = simulator.reRoute;
@@ -91,7 +95,7 @@ function createCard(simulator) {
     actions.append(originalLink, pending);
   }
 
-  if (threeDIds.has(simulator.id)) {
+  if (threeDIds.has(simulator.id) && !simulator.standalone3D) {
     const link = document.createElement("a");
     link.className = "variant-link";
     link.href = "./3d/index.html#" + simulator.id;
