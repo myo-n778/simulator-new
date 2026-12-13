@@ -279,3 +279,45 @@ select { font: inherit; }
 .lab-compare-pair figure { min-width:0; margin:.4rem 0; }
 .lab-compare-pair figcaption { font-size:.8rem; color:#344054; }
 .lab-compare-pair canvas { width:100%; height:auto; display:block; background:#fbfdff; }
+
+/* On a tablet keep the drawing beside the sliders. Stack in teaching order on phones. */
+.lab-panel, .lab-stage, .lab-explanation { box-shadow: 0 2px 6px #2839510a; }
+.lab-panel :is(input[type=range],select), .lab-actions button { min-height: 34px; }
+.lab-actions button, .lab-comparison button { min-height: 40px; }
+.lab-field input[type=range] { accent-color: #1454ad; cursor: pointer; }
+@media (min-width:761px) and (max-width:900px) {
+  .lab-layout { grid-template-columns: minmax(233px,31%) minmax(0,1fr); gap: 10px; }
+  .lab-panel { padding: 12px; }
+  .lab-stage-head { flex-direction:column; gap:3px; }
+  .lab-stage-note { text-align:left; }
+  .lab-readouts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .lab-canvas-wrap { padding: 6px; }
+}
+@media(max-width:760px) {
+  .lab-layout { grid-template-columns:minmax(0,1fr);gap:9px; }
+  .lab-stage { display:contents; }
+  .lab-stage-head { grid-row:1; border:none; background:transparent; padding:0 4px; }
+  .lab-stage-head h2 { display:none; }
+  .lab-stage-note { text-align:left; font-size:13px; }
+  .lab-canvas-wrap { grid-row:2; padding:4px; border-radius:8px; }
+  .lab-canvas { height:clamp(253px,38svh,380px); min-height:253px; }
+  .lab-panel { grid-row:3; padding:12px; }
+  .lab-readouts { grid-row:4; }
+  .lab-comparison { grid-row:5; background:white; border:1px solid var(--lab-line); border-radius:8px; margin:0; }
+  .lab-panel h1 { font-size:17px; }
+  .lab-lead { margin:4px 0 0; }
+  .lab-controls { margin:10px 0; gap:10px; }
+  .lab-field input[type=range] { min-height:30px; }
+}
+@media(max-width:760px) and (min-height:680px) {
+  .lab-canvas-wrap { position:sticky; top:62px; z-index:2; }
+  .lab-panel :is(input,select,button) { scroll-margin-top:calc(38svh + 90px); }
+  .lab-layout:has(.lab-comparison details[open]) .lab-canvas-wrap { position:static; }
+}
+@media(min-width:761px) and (min-height:680px) {
+  .lab-layout { align-items:stretch; }
+  .lab-panel { align-self:start; }
+  .lab-stage { overflow:clip; }
+  .lab-canvas-wrap { position:sticky; top:64px; z-index:1; }
+  .lab-stage:has(.lab-comparison details[open]) .lab-canvas-wrap { position:static; }
+}

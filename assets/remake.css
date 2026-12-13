@@ -224,14 +224,7 @@ body.remake-ui .readout-grid {
   min-width: 0;
 }
 
-body.remake-ui .row {
-  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.7fr);
-}
-
-body.remake-ui .controls {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
+/* Each lesson defines the number and width of its control columns. */
 body.remake-ui label {
   min-width: 0;
 }
@@ -305,69 +298,9 @@ body.remake-ui .remake-tool-select {
   padding-right: 28px;
 }
 
-body.remake-ui .remake-viewport {
-  position: relative;
-  max-width: 100%;
-  border: 1px solid var(--remake-line);
-  border-radius: 8px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(239, 246, 249, 0.9)),
-    repeating-linear-gradient(0deg, rgba(39, 111, 159, 0.055) 0 1px, transparent 1px 32px),
-    repeating-linear-gradient(90deg, rgba(39, 111, 159, 0.055) 0 1px, transparent 1px 32px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-x pan-y;
-}
-
-body.remake-ui .remake-viewport.is-large {
-  min-height: 220px;
-}
-
-body.remake-ui .remake-viewport.is-panning {
-  cursor: grab;
-}
-
-body.remake-ui .remake-viewport.is-dragging {
-  cursor: grabbing;
-  user-select: none;
-}
-
-body.remake-ui.remake-page-panning {
-  cursor: grab;
-}
-
-body.remake-ui.remake-page-dragging {
-  cursor: grabbing;
-  user-select: none;
-}
-
-body.remake-ui .remake-canvas-inner {
-  display: inline-block;
-  min-width: 100%;
-  min-height: 100%;
-  vertical-align: top;
-}
-
-body.remake-ui .remake-canvas-inner > canvas {
-  display: block;
-  transform-origin: 0 0;
-}
-
-body.remake-ui .remake-canvas-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 0 0 8px;
-}
-
-body.remake-ui .remake-canvas-toolbar .remake-tool-button,
-body.remake-ui .remake-canvas-toolbar .remake-tool-select {
-  min-height: 34px;
-  padding-inline: 10px;
-  font-size: 12px;
-}
+body.remake-ui.remake-page-panning { cursor:grab; }
+body.remake-ui.remake-page-dragging { cursor:grabbing;user-select:none; }
+body.remake-ui.remake-page-panning canvas { cursor:grab;touch-action:none; }
 
 body.remake-ui .remake-status-footer {
   display: flex;
@@ -392,21 +325,13 @@ body.remake-ui .remake-status-footer strong {
 }
 
 body.remake-ui .remake-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: none;
-  place-items: center;
-  padding: 20px;
-  background: rgba(10, 16, 22, 0.42);
+  max-width: min(520px,92vw); margin:auto; padding:0; border:none; border-radius:9px;
+  background:var(--remake-paper); color:var(--remake-ink);
 }
-
-body.remake-ui .remake-modal.is-open {
-  display: grid;
-}
+body.remake-ui .remake-modal::backdrop { background:rgba(10,16,22,.42); }
 
 body.remake-ui .remake-modal-card {
-  width: min(520px, 100%);
+  width: 100%; box-sizing:border-box;
   padding: 20px;
   border: 1px solid var(--remake-line);
   border-radius: 8px;
@@ -497,10 +422,8 @@ body.remake-ui.theme-dark .graph-box {
 
 body.remake-ui.remake-dark .canvas-shell,
 body.remake-ui.remake-dark canvas,
-body.remake-ui.remake-dark .remake-viewport,
 body.remake-ui.theme-dark .canvas-shell,
-body.remake-ui.theme-dark canvas,
-body.remake-ui.theme-dark .remake-viewport {
+body.remake-ui.theme-dark canvas {
   background:
     linear-gradient(180deg, #0e1722, #09111a),
     repeating-linear-gradient(0deg, rgba(95, 178, 221, 0.08) 0 1px, transparent 1px 40px),
@@ -797,3 +720,161 @@ body.remake-ui.remake-spring-dashboard .formula::before {
     border-right: 0;
   }
 }
+
+/* Page-wide tools stay together, independent of the number of diagrams. */
+html[data-sim] body.remake-ui .sim-shell-inner { position:relative; gap:10px; }
+html[data-sim] body.remake-ui .sim-shell-title { flex:1; }
+html[data-sim] body.remake-ui .remake-badge-host { display:none; }
+html[data-sim] body.remake-ui .remake-status-footer { width:min(1240px,calc(100% - 20px)); box-sizing:border-box; }
+html[data-sim] body.remake-ui .lesson-settings {
+  border:0; flex-shrink:0; background:none; margin:0; padding:0; width:auto; overflow:visible;
+}
+html[data-sim] body.remake-ui .lesson-settings summary {
+  display:flex; align-items:center; justify-content:center;
+  box-sizing:border-box; border:1px solid var(--remake-line-strong); background:var(--remake-paper);
+  color:var(--remake-ink); font-size:14px; font-weight:650; padding:5px 9px;
+  cursor:pointer; border-radius:6px; min-height:36px; margin:0; white-space:nowrap;
+}
+html[data-sim] body.remake-ui .lesson-settings summary::-webkit-details-marker { display:none; }
+html[data-sim] body.remake-ui .lesson-settings summary::after { content:"⌄"; margin-left:6px; }
+html[data-sim] body.remake-ui .lesson-settings[open] summary::after { content:"⌃"; }
+html[data-sim] body.remake-ui .remake-global-tools {
+  box-sizing:border-box; position:absolute; z-index:30; top:100%; right:0;
+  display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;background:var(--remake-paper);
+  width:min(402px,100%);padding:12px; border:1px solid var(--remake-line-strong);
+  border-radius:8px; box-shadow:0 5px 16px #10203224;
+}
+html[data-sim] body.remake-ui .remake-global-tools > * { padding-inline:10px;font-size:14px; }
+@media(max-width:600px) {
+  html[data-sim] body.remake-ui .sim-shell-inner { gap:6px; }
+  html[data-sim] body.remake-ui .lesson-settings summary { font-size:13px; padding-inline:6px; }
+  html[data-sim] body.remake-ui .lesson-settings summary::after { margin-left:3px; }
+  html[data-sim] body.remake-ui .sim-shell-heading { font-size:13px; }
+  html[data-sim] body.remake-ui .wrap { box-sizing:border-box; width:100%; }
+}
+@media print {
+  html[data-sim] body.remake-ui :is(.sim-shell-header,.remake-status-footer) { display:none; }
+}
+html[data-sim] body.remake-ui .sim-local-header {
+  color:var(--remake-ink);background:var(--remake-paper);border-color:var(--remake-line);
+}
+html[data-sim] body.remake-ui .sim-local-header :is(p,.hint,.small) { color:var(--remake-muted); }
+html[data-sim="wave"] body.remake-ui .controls { grid-template-columns:minmax(0,1fr); }
+html[data-sim="wave"] body.remake-ui .controls .row { grid-template-columns:75px minmax(0,1fr) 65px; }
+html[data-sim="wave"] body.remake-ui .controls .row > * { min-width:0; }
+html[data-sim="projectile"] body.remake-ui .controls .ctrl { min-width:0; }
+html[data-sim="venus"] body.remake-ui .wrap .title { color:var(--remake-ink); }
+html[data-sim="venus"] body.remake-ui #heliosCanvas { background:#0b1020; }
+html[data-sim="venus"] body.remake-ui :is(.statBox,.pill) { color:#e8f0ff; }
+html[data-sim="venus"] body.remake-ui .wrap .statBox .val { color:white; }
+
+
+/* Keep legacy diagrams drawn with light chalk on their original dark surface.
+   The surrounding controls and results use the selected page theme. */
+html[data-sim] body.remake-ui {
+  --remake-muted:#465a6c;
+  --remake-shadow:0 2px 7px #152d420d;
+  --remake-soft-shadow:none;
+  background:var(--remake-bg);
+}
+html[data-sim] body.remake-dark { --remake-muted:#c5d4df; }
+html[data-sim] body.remake-ui :is(.sim-shell-header,.stage-panel,.stage-panel .panel-head,.control-panel,.canvas-shell,.controls,.readout,.statInline,.formula,.meter) {
+  color:var(--remake-ink); background-color:var(--remake-paper); background-image:none;
+}
+html[data-sim] body.remake-ui :is(.panel-head,.formula,.statInline,.readout,.meter,.status-item,.controls) :is(h1,h2,h3,.panel-title,strong,output) {
+  color:var(--remake-ink);
+}
+html[data-sim] body.remake-ui :is(.control-label,.graph-label,.gTitle,.section-title,.legend-item,.subtitle,.tiny,.hint,.foot,legend,.muted,.mini,.warn) {
+  color:var(--remake-muted);
+}
+html[data-sim] body.remake-ui :is(.readout,.statInline,.meter) :is(.v,.k,span,.value) { color:var(--remake-ink); }
+html[data-sim] body.remake-ui :is(.primary,.main-button,.seg-btn.is-active,.mode-tab[aria-selected=true],.segmented button.is-active,button[aria-pressed=true]:not([data-remake-theme])) {
+  background:#135c9e;color:#fff;border-color:#10477b;
+}
+html[data-sim] body.remake-ui .remake-global-tools [aria-pressed=true] { background:#14579a; color:white; }
+html[data-sim] body.remake-ui :is(.formula,.readout,.stage-panel,.controls) { border-color:var(--remake-line); }
+html:is([data-sim="restitution"],[data-sim="circular-wave"],[data-sim="relative-velocity"],[data-sim="car-vertical-throw"],
+[data-sim="ladder"],[data-sim="projectile"],[data-sim="pendulum"],[data-sim="loop-coaster"],
+[data-sim="gravitation"],[data-sim="planet-retrograde"],[data-sim="galton-board"],[data-sim="air-column-resonance"],
+[data-sim="spring-horizontal"],[data-sim="spring-vertical"],[data-sim="double-spring"]) body.remake-ui canvas {
+  background:#0e1827;border-color:#27384e;
+}
+html[data-sim] body.remake-ui :is(.equation,.control-panel .result,.control-panel .result-item) {
+  color:var(--remake-ink);background:var(--remake-panel);border-color:var(--remake-line);
+}
+html[data-sim] body.remake-ui :is(.ctrl,.chip,.pill,.stat,.statBox,.cg,.modes,.switch-row) :is(label,span:not(.dot)) { color:inherit; }
+html[data-sim="relative-velocity"] body.remake-ui :is(.control-panel,.panel-head,.controls,.panel-title,.formula) {
+  color:var(--remake-ink);background:var(--remake-paper);
+}
+html[data-sim="relative-velocity"] body.remake-ui :is(output,.stage-panel h2,.control-panel h2) { color:var(--remake-ink); }
+html[data-sim="light-rgb"] body.remake-ui .view-panel .panel-title {color:var(--remake-ink);}
+html[data-sim="light-rgb"] body.remake-ui #scene {background:#0f172a;}
+html[data-sim="venus"] body.remake-ui #controlsHolder :is(.mono,.small,.legend,output,span:not(.dot)) { color:var(--remake-muted); }
+html[data-sim="venus"] body.remake-ui #controlsHolder .pill { background:var(--remake-paper);border-color:var(--remake-line); }
+html[data-sim="venus"] body.remake-ui #controlsHolder .pill span { color:var(--remake-ink); }
+html[data-sim="planet-retrograde"] body.remake-ui :is(header,.title,.stat,details,summary) { color:var(--remake-ink);background:var(--remake-paper); }
+html[data-sim="planet-retrograde"] body.remake-ui .cg { background:var(--remake-panel); color:var(--remake-ink); border-color:var(--remake-line); }
+html[data-sim="planet-retrograde"] body.remake-ui .cg :is(label,span) {color:var(--remake-ink);}
+html[data-sim="gas-molecule"] body.remake-ui #app :is(header,#panel,.card,.zoom,.legend) { background:var(--remake-paper);color:var(--remake-ink); }
+html[data-sim="gas-molecule"] body.remake-ui #app :is(header h1,.sub,.row,.stat,output) {color:var(--remake-ink);}
+html[data-sim="gravitation"] body.remake-ui .panel :is(.title,.item,.note,summary,b) {color:var(--remake-ink);}
+html[data-sim="ladder"] body.remake-ui :is(.title,.footer,.slider,.kv,.chk,code) {color:var(--remake-ink);}
+html[data-sim="loop-coaster"] body.remake-ui .panel :is(#heightHint,label,span) {color:var(--remake-ink);}
+html[data-sim="ideal-gas-process"] body.remake-ui :is(.graph,.small,.summaryLine,#historyCard,#currentState,#thermoBox,.row,fieldset) { color:var(--remake-ink); }
+html[data-sim="ideal-gas-process"] body.remake-ui #historyCard :is(div,td,b,span) {color:var(--remake-ink);}
+html[data-sim="ideal-gas-process"] body.remake-ui #consoleCard {background:var(--remake-paper);}
+html[data-sim="projectile"] body.remake-ui :is(.ctrl,.pill),
+html[data-sim="pendulum"] body.remake-ui :is(.chip,.badge),
+html[data-sim="wave"] body.remake-ui .stat {
+  color:var(--remake-ink);border-color:var(--remake-line);background:var(--remake-panel);
+}
+html[data-sim="projectile"] body.remake-ui .title,
+html[data-sim="wave"] body.remake-ui :is(.stat,.controls,.foot) span {color:var(--remake-ink);}
+html[data-sim="bowling"] body.remake-ui .meter {color:var(--remake-ink);}
+html[data-sim="bowling"] body.remake-ui .meter > * {color:inherit;}
+html[data-sim="function-graph"] body.remake-ui .katex { color:var(--remake-ink); }
+
+
+/* Readouts on pages whose local palettes are independent of the page theme. */
+html[data-sim] body.remake-ui :is(.panel-note,.lab-kicker,.control-title span,.result-table span,.readout b) {
+  color:var(--remake-ink);
+}
+html[data-sim] body.remake-ui :is(.result-table,.result-table > *, .readout > div,.control-title,.control-group) {
+  background:var(--remake-panel);color:var(--remake-ink);border-color:var(--remake-line);
+}
+html[data-sim="momentum"] body.remake-ui .card .small {color:var(--remake-muted);}
+html[data-sim="pendulum"] body.remake-ui .readout strong,
+html[data-sim="projectile"] body.remake-ui .pill b { color:var(--remake-ink); }
+html[data-sim="projectile"] body.remake-ui .mini .legend,
+html[data-sim="projectile"] body.remake-ui .mini span[style*="color"] { color:#197042 !important; }
+html[data-sim="relative-velocity"] body.remake-ui :is(.check,.check span,.control-panel .title,.panel-head span,.control-panel label) {
+  color:#e3eef7;
+}
+html[data-sim="relative-velocity"] body.remake-ui .control-panel label { color:var(--remake-ink); }
+html:is([data-sim="spring-horizontal"],[data-sim="spring-vertical"],[data-sim="double-spring"]) body.remake-ui { --sub:var(--remake-muted); }
+html[data-sim] body.remake-ui .gTitle span {color:var(--remake-muted) !important;font-size:12px !important;}
+html[data-sim] body.remake-ui :is(.btns button.btn,.stage button#playBtn,.stage button#resetBtn) {
+  color:#fff;background:#15558f;
+}
+html[data-sim] body.remake-ui .btns button.secondary {color:var(--remake-ink);background:var(--remake-panel);}
+html:is([data-sim="galton-board"],[data-sim="dice-roll"]) body.remake-ui :is(.chart-panel,.controls .toggle,.controls .row,.controls .control-row,.controls .result-row,.control-panel .toggle,.control-panel .field) {
+  background:#132535;color:#f0f6fd;
+}
+html:is([data-sim="galton-board"],[data-sim="dice-roll"]) body.remake-ui .controls :is(.toggle span,.toggle,.control-row label,.control-row output,.toggle label) {
+  color:#f1f6fd;
+}
+html[data-sim="bowling"] body.remake-ui :is(.ctrl,.toggle,.ctrl label,.ctrl span) {color:#f0f7ff;}
+html[data-sim="bowling"] body.remake-ui .sub {color:var(--remake-muted);}
+html[data-sim="ladder"] body.remake-ui .card :is(.chk,.chk.small,b,sub) {color:var(--remake-ink);}
+html[data-sim="loop-coaster"] body.remake-ui .panel label {color:var(--remake-ink) !important;}
+html[data-sim="wave"] body.remake-ui .stat .k,html[data-sim="air-column-resonance"] body.remake-ui #statusText {color:var(--remake-ink);}
+html[data-sim="air-column-resonance"] body.remake-ui .status-pill {background:var(--remake-panel);}
+html[data-sim="gas-molecule"] body.remake-ui #app :is(.pill,#zoomLabel,#zoomVal) {color:white;}
+html[data-sim="gas-molecule"] body.remake-ui #app :is(#resetBtn,#pauseBtn,#applyPBtn,#toggleHist) {background:#164d77;color:#fff;}
+html[data-sim="ideal-gas-process"] body.remake-ui .graph :is(b,.small) {color:#f0f7ff;}
+html[data-sim="ideal-gas-process"] body.remake-ui #historyCard :is(th,td) {color:var(--remake-ink) !important;}
+html[data-sim="planet-retrograde"] body.remake-ui :is(.cg .status,#heliostat,#geostat),
+html[data-sim="venus"] body.remake-ui #viewHolder .small {color:var(--remake-muted);}
+html[data-sim="function-graph"] body.remake-ui .katex-block {background:var(--remake-panel);border-color:var(--remake-line);}
+html[data-sim="function-graph"] body.remake-ui .side :is(label,.hint,.muted) {color:#c9d9ea;}
+html[data-sim="function-graph"] body.remake-ui .side .card :is(label,.hint,.muted) {color:var(--remake-muted);}

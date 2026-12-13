@@ -107,6 +107,15 @@
 .rowbtn button{ border: 1px solid rgba(255,0,0,0.55); border-radius: 10px; padding: 6px 12px; }
 
 </style>
+<style>
+  @media(max-width:790px){
+    .row { grid-template-columns:minmax(0,1fr); }
+    .panel,.ctrl,input { min-width:0;box-sizing:border-box; }
+    #uiGrid { grid-template-columns:minmax(0,1fr) 160px; }
+    canvas { max-width:100%; }
+  }
+  @media(max-width:480px){ #uiGrid { grid-template-columns:minmax(0,1fr); } }
+</style>
 </head>
 <body>
 <div class="wrap">

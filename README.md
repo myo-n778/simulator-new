@@ -1,37 +1,53 @@
 # 物理シミュレーター
 
-GitHub Pagesで公開するための静的サイトです。
+高校物理の条件を変え、図の違いと時間変化を確かめるブラウザー教材です。
 
-## 公開対象
+- [Cloudflare Pages](https://kawalabo-physics.pages.dev/)
+- [GitHub Pages](https://myo-n778.github.io/simulator-new/)
+- [GitHubリポジトリ](https://github.com/myo-n778/simulator-new)
 
-このディレクトリの中身をGitHub Pagesのサイトルートとして公開します。
+## 教材を探す
 
-```text
-index.html
-assets/
-data/
-simulators/
-```
+一覧には104教材があります。分野やキーワードで絞り込み、カードの教材名から開けます。キーボードでは `/` で検索欄に移動し、Enter キーで先頭の教材を開きます。スペースで区切った語をすべて含む教材を検索します。
 
-## ローカル確認
+「元版」「リメイク版」「3D版」の各リンクで版を選べます。一覧の「3D版のみ」は8教材を表示します。授業中は「教材を選ぶ」から別の教材に移ったり、開いている教材のURLをコピーしたりできます。「一覧へ」で元の検索結果に戻れます。
+
+お気に入りと最近見た20件はサイト別・ブラウザー別に保存されます。履歴は「最近見た」から消せます。別の端末や公開先との同期はありません。
+
+## 構成と追加方法
+
+- `data/simulators.json` に教材ID、タイトル、分野、説明と経路を登録します。元版は `simulators/<id>/index.html`、リメイク版は `simulators/<id>/Remake-<id>.html` に置きます。
+- `assets/catalog-data.js` は検索語、版、履歴、教材間の移動を扱います。`assets/index.js` は一覧を、`assets/previews.js` は教材の線図を描きます。
+- 元版とリメイク版には `assets/sim-shell.js` の共通ヘッダーを使います。条件だけで決まる現象には再生操作を付けません。
+- 共通の3D表示は `3d/topics.js` と `3d/scenes.js` に登録します。円形コイルと金属リングの専用画面は `simulators/coil-ring-induction/` にあります。
+- 141通りの入口と、従来のURLで開ける保管版4画面を検査します。教材数に版の違いは含めません。
+- [使用ライブラリとライセンス](assets/vendor/third-party.html)に記載したブラウザー用ファイル、数式フォントは同一サイトから読み込みます。
+
+## ローカルでの確認
+
+リポジトリ直下でサーバーを起動して [教材一覧](http://127.0.0.1:8765/) を開きます。
 
 ```sh
-python3 -m http.server 8765
+python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
-```text
-http://127.0.0.1:8765/
+操作試験にはNode.jsとPlaywrightを使用します。以下は別のターミナルで、テスト用のパッケージと結果をリポジトリの外に置く例です。
+
+```sh
+qa_dir="$(mktemp -d)"
+npm install --prefix "$qa_dir" --no-audit --no-fund playwright
+"$qa_dir/node_modules/.bin/playwright" install chromium webkit
+export NODE_PATH="$qa_dir/node_modules"
+export SIM_RESULTS="$qa_dir/results"
+node scripts/verify-catalog.cjs http://127.0.0.1:8765/ local
+node scripts/verify-lessons.cjs http://127.0.0.1:8765/ local
+SIM_BROWSER=webkit node scripts/verify-lessons.cjs http://127.0.0.1:8765/ webkit
 ```
 
-## 現在の状態
+公開後はURLを上の公開先に置き換え、結果の名前を分けて両方で実行します。インストール済みChromeを使うときは `CHROME_CHANNEL=chrome` を指定します。各画面で代表的な条件を変え、描画、数値、操作、画面幅を検査します。具体的な物理条件の確認項目は [回帰チェックリスト](regression-checklist.md) を参照してください。
 
-- 入口ページ: `index.html`
-- シミュレータ一覧: `data/simulators.json`
-- メインルート: 32件
-- リメイク版ルート: 30件
-- 共通ヘッダー適用: 31件
-- 共通時計適用: 26件
+## 公開
 
-各シミュレータの元版 `index.html` は残し、リメイク版のあるものは `Remake-<id>.html` として追加しています。
+GitHub の `main` への push から両サイトが更新されます。Cloudflare Pages は GitHub 連携を使い、`index.html`、`404.html`、`assets/`、`3d/`、`data/`、`simulators/` 内で追跡中の配布形式だけを `public/` へコピーします。GitHub Pages は既存の配信設定を使います。
 
-`function-graph`、`rod-tension`、`center-of-mass-disk`、`light-rgb`、`pulley-work` はイベント駆動のため、共通時計は使っていません。
+教材の元写真、個人情報、検査ログ、秘密情報はリポジトリに入れません。配信先のURLは相対パスで指定し、公開後は両サイトで直接開いたときと一覧から開いたときの両方を確かめます。

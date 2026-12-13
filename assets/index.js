@@ -1,184 +1,331 @@
-const categoryOrder = ["力学", "波動", "熱", "天体", "数学補助"];
-
-const categoryLabels = new Map([
-  ["力学", "力学"],
-  ["波動", "波動"],
-  ["熱", "熱"],
-  ["天体", "天体"],
-  ["数学補助", "数学補助"]
-]);
-
-const listRoot = document.querySelector("[data-simulator-list]");
-const countNode = document.querySelector("[data-simulator-count]");
-const reviewedNode = document.querySelector("[data-last-reviewed]");
-const versionButtons = [...document.querySelectorAll("[data-version-mode]")];
-
-const threeDIds = new Set((window.physics3DTopics || []).map(([id]) => id));
-let preferredVersion = localStorage.getItem("simulatorPreferredVersion") || "re";
-
-function setPreferredVersion(version, simulators = []) {
-  preferredVersion = version;
-  localStorage.setItem("simulatorPreferredVersion", version);
-  versionButtons.forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.versionMode === version));
-    button.classList.toggle("is-active", button.dataset.versionMode === version);
-  });
-  if (simulators.length) {
-    renderSimulators(simulators);
+(() => {
+  "use strict";
+  const catalog = window.PhysicsCatalog;
+  const $ = (id) => document.getElementById(id);
+  const list = document.querySelector("[data-simulator-list]");
+  const search = $("search");
+  const version = $("version");
+  const subjects = new Map([
+    ["すべて", "grid"],
+    ["力学", "slope"],
+    ["熱力学", "temp"],
+    ["波動", "wave"],
+    ["電磁気", "magnet"],
+    ["原子", "atom"],
+    ["天体", "planet"],
+    ["数学補助", "root"],
+    ["その他", "more"],
+  ]);
+  const icons = {
+    search: "M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6",
+    heart: "M12 21 3.6 12.6C-1.9 6.9 5.5-.9 11 4.7L12 6l1.2-1.3C19-1 26 7 20.5 12.6Z",
+    clock: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 6v6h5",
+    grid: "M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z",
+    list: "M3 5h18M3 12h18M3 19h18",
+    slope: "M2 19h20V5Z",
+    temp: "M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 9v8m1.2 0a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 1 1 2.4 0",
+    wave: "M1 12Q6 0 12 12t11 0",
+    magnet: "m3 13 8-8a6 6 0 1 1 8.5 8.5l-8 8-3-3 8-8a1.76 1.76 0 0 0-2.5-2.5l-8 8Zm3-3 3 3m2.5 2.5 3 3",
+    atom: "M22.5 12c0 5.2-21 5.2-21 0s21-5.2 21 0ZM17 21C12 24-1 5 7 3c5-3 17 16 10 18ZM7 21C2 18 12 0 17 3s-5 21-10 18ZM12 12h.01",
+    planet: "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM4 13C-6 23 14 15 20 10c4-3 3-5-1-4",
+    root: "M2 12h4l4 8 5-16h7",
+    more: "M4 12h.1m7.9 0h.1m7.9 0h.1",
+    open: "M5 19 19 5M6 5h13v13",
+    up: "M5 11 12 4l7 7M12 4v16",
+  };
+  function icon(name) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "icon " + name);
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", icons[name]);
+    svg.append(path);
+    return svg;
   }
-}
-
-function createCard(simulator) {
-  const card = document.createElement("article");
-  card.className = "sim-card";
-  card.dataset.simulatorId = simulator.id;
-  card.dataset.hasRe = simulator.reRoute ? "true" : "false";
-
-  const body = document.createElement("div");
-  const title = document.createElement("h3");
-  title.textContent = simulator.title;
-  const purpose = document.createElement("p");
-  purpose.textContent = simulator.purpose;
-  body.append(title, purpose);
-
-  const meta = document.createElement("div");
-  meta.className = "meta";
-
-  const status = document.createElement("span");
-  status.className = "status";
-  status.textContent = simulator.status;
-  meta.append(status);
-
-  const reStatus = document.createElement("span");
-  reStatus.className = simulator.reRoute ? "re-status is-ready" : "re-status";
-  reStatus.textContent = simulator.reRoute ? (simulator.reStatus ?? "リメイク版あり") : "リメイク準備中";
-  if (!simulator.standalone3D) meta.append(reStatus);
-
-  const sourceCount = document.createElement("span");
-  const alternateCount = simulator.alternateSources?.length ?? 0;
-  sourceCount.textContent = `${alternateCount + 1} file${alternateCount ? "s" : ""}`;
-  meta.append(sourceCount);
-
-  if (simulator.dependencies?.length) {
-    const deps = document.createElement("span");
-    deps.textContent = `外部依存 ${simulator.dependencies.length}`;
-    meta.append(deps);
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
   }
+  const params = new URLSearchParams(location.hash.slice(1));
+  const pref = params.get("version") || catalog.get("simulatorPreferredVersion");
+  version.value = Object.hasOwn(catalog.versions, pref) ? pref : "re";
+  let tab = ["favorites", "recent"].includes(params.get("tab")) ? params.get("tab") : "all";
+  let subject = subjects.has(params.get("subject")) ? params.get("subject") : "すべて";
+  search.value = (params.get("q") || "").slice(0, 100);
+  let layout = catalog.get("physics.layout") === "list" ? "list" : "grid";
+  let items = [];
+  let favorites = [];
+  const previews = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        previews.unobserve(target);
+        window.drawPhysicsPreview(target, target.dataset.preview);
+      }
+    },
+    { rootMargin: "340px" },
+  );
 
-  const actions = document.createElement("div");
-  actions.className = "card-actions";
-
-  const originalLink = document.createElement("a");
-  originalLink.className = "variant-link";
-  originalLink.href = simulator.route;
-  originalLink.textContent = "元版";
-
-  if (simulator.standalone3D) {
-    originalLink.textContent = "3D実験を開く";
-    originalLink.classList.add("is-primary");
-    actions.append(originalLink);
-  } else if (simulator.reRoute) {
-    const reLink = document.createElement("a");
-    reLink.className = "variant-link";
-    reLink.href = simulator.reRoute;
-    reLink.textContent = "リメイク版";
-
-    const primary = preferredVersion === "re" ? reLink : originalLink;
-    primary.classList.add("is-primary");
-    actions.append(preferredVersion === "re" ? reLink : originalLink);
-    actions.append(preferredVersion === "re" ? originalLink : reLink);
-  } else {
-    originalLink.classList.add("is-primary");
-    const pending = document.createElement("span");
-    pending.className = "variant-note";
-    pending.textContent = "リメイク準備中";
-    actions.append(originalLink, pending);
+  function updateAddress() {
+    const state = new URLSearchParams();
+    if (subject !== "すべて") state.set("subject", subject);
+    if (tab !== "all") state.set("tab", tab);
+    if (search.value) state.set("q", search.value);
+    if (version.value !== "re") state.set("version", version.value);
+    const hash = state.size ? "#" + state : "";
+    if (location.hash !== hash) history.replaceState(null, "", location.pathname + location.search + hash);
   }
-
-  if (threeDIds.has(simulator.id) && !simulator.standalone3D) {
-    const link = document.createElement("a");
-    link.className = "variant-link";
-    link.href = "./3d/index.html#" + simulator.id;
-    link.textContent = "3D版";
-    if (preferredVersion === "3d") {
-      actions.querySelector(".is-primary")?.classList.remove("is-primary");
-      link.classList.add("is-primary");
-      actions.prepend(link);
-    } else {
-      actions.append(link);
+  function heartState(button, item) {
+    const selected = favorites.includes(item.id);
+    button.setAttribute("aria-pressed", String(selected));
+    button.title = item.title + (selected ? "をお気に入りから外す" : "をお気に入りに追加");
+    button.setAttribute("aria-label", button.title);
+  }
+  // Short classroom prompts for long catalog descriptions. Full descriptions
+  // and model names still participate in keyword search.
+  const prompts = {
+    momentum: "衝突の前後で、2台の台車の運動量の和を比べます。",
+    restitution: "反発係数を変えると、球はどの高さまで跳ね返るでしょうか。",
+    "relative-velocity": "同じ車の動きを、道路から見た場合と隣の車から見た場合で比べます。",
+    "uniform-circular-motion": "半径と周期を変え、速度と向心加速度の矢印を追います。",
+    "ellipse-string": "ひもの長さを保ってペンを動かし、楕円を描きます。",
+    "car-vertical-throw": "車内で真上に投げた球は、道路から見るとどんな軌道を描くでしょうか。",
+    projectile: "初速度と角度を変え、最高点と着地点の変化を追います。",
+    pendulum: "糸の長さや振れ角を変え、振り子が往復する時間を比べます。",
+    "spring-oscillation": "ばねの本数や向きを変え、つり合いの位置と周期を比べます。",
+    "galton-board": "左右に分かれながら落ちる球が、下にどんな分布をつくるかを見ます。",
+    "dice-roll": "振る回数を増やし、各目が出る割合の変化を追います。",
+    bowling: "手の位置と投げる角度を変え、ボールが通る板の位置を調べます。",
+    "spring-horizontal": "摩擦を変え、振幅が小さくなる様子をグラフで追います。",
+    "spring-vertical": "おもりの位置と、速さや力の変化を見比べます。",
+    "double-spring": "左右のばねの硬さを変えると、振動はどう変わるでしょうか。",
+    ladder: "人がはしごを上るとき、壁と床から受ける力の変化を追います。",
+    "inclined-block": "斜面を傾けると、物体は滑るでしょうか。先に倒れるでしょうか。",
+    "center-of-mass-disk": "穴の位置と大きさを変え、重心のずれと円板の傾きを追います。",
+    "rod-tension": "おもりの位置や糸の角度を変え、糸の張力を比べます。",
+    "pulley-work": "同じ高さまで持ち上げるときの力と、引くひもの長さを比べます。",
+    "resultant-velocity": "船の速度と川の流れを合成し、対岸のどこに着くかを調べます。",
+    "loop-coaster": "出発する高さを変え、車体がレールから離れる条件を探ります。",
+    wave: "波形の移動と、決めた位置での振動を同時に見ます。",
+    "wave-reflection": "同じ波を自由端と固定端に送り、反射した波の向きを比べます。",
+    "circular-wave": "円周上の点の高さを横に書き出して、正弦波ができる様子を追います。",
+    "air-column-resonance": "管の長さや端の条件を変え、空気の振動と疎密を観察します。",
+    "light-rgb": "赤・緑・青の光の強さを変え、重なった場所の色を調べます。",
+    "gas-molecule": "温度を変え、分子の動きと速さの分布を見比べます。",
+    "ideal-gas-process": "等温・定圧・定積・断熱の各変化を、ピストンとグラフで比べます。",
+    "planet-retrograde": "地球と惑星の位置の変化から、逆行して見える時期を探します。",
+    venus: "太陽・地球・金星の位置と、金星の満ち欠けや見かけの大きさを比べます。",
+    "function-graph": "関数を入力し、式とグラフの形を見比べます。",
+    "reverse-belt": "周囲と自分のペースの差が、順位にどう表れるかを見ます。",
+    "doppler-effect": "音源と観測者を動かし、波面の間隔と受け取る波の数を比べます。",
+    "coil-ring-induction": "コイルの電流やリングの位置を変え、誘導電流と磁場の向きを追います。",
+  };
+  function card(item) {
+    const node = el("article", "sim-card");
+    node.dataset.simulatorId = item.id;
+    const recentMode = tab === "recent" && version.value === "re" && catalog.get("physics.last." + item.id);
+    const primary = catalog.primary(item, recentMode || version.value);
+    const link = el("a", "lesson is-primary");
+    link.href = item.routes[primary];
+    link.setAttribute("aria-label", item.title + "（" + catalog.versions[primary] + "）");
+    const art = el("canvas", "preview");
+    art.dataset.preview = item.id;
+    art.setAttribute("aria-hidden", "true");
+    link.append(art);
+    previews.observe(art);
+    const title = el("h3", "", item.title);
+    title.append(icon("open"));
+    const summary = el("p", "description", prompts[item.id] || item.purpose);
+    const body = el("div", "summary");
+    body.append(title, summary);
+    link.append(body);
+    const save = el("button", "save");
+    save.append(icon("heart"));
+    heartState(save, item);
+    save.onclick = () => {
+      catalog.toggle(item.id);
+      favorites = catalog.ids("physics.favorites");
+      if (tab === "favorites") {
+        const next = node.nextElementSibling || node.previousElementSibling;
+        render();
+        const sibling = [...list.children].find((n) => n.dataset.simulatorId === next?.dataset.simulatorId);
+        (sibling?.querySelector(".save") || $("results")).focus({ preventScroll: true });
+      } else heartState(save, item);
+    };
+    node.append(link, save);
+    const variants = el("div", "variants");
+    if (Object.keys(item.routes).length > 1 || item.standalone3D) {
+      for (const [key, href] of Object.entries(item.routes)) {
+        const a = el("a", key === primary ? "selected" : "", catalog.versions[key]);
+        a.href = href;
+        a.setAttribute("aria-label", item.title + "の" + a.textContent);
+        variants.append(a);
+      }
+      node.append(variants);
     }
+    return node;
   }
-  card.append(body, meta, actions);
-  return card;
-}
+  function press(selector, key, value) {
+    document
+      .querySelectorAll(selector)
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[key] === value)));
+  }
+  function resetView() {
+    subject = "すべて";
+    tab = "all";
+    search.value = "";
+    version.value = "re";
+    catalog.set("simulatorPreferredVersion", "re");
+    render();
+    search.focus();
+  }
+  function render() {
+    previews.disconnect();
+    const recent = catalog.ids("physics.recent");
+    favorites = catalog.ids("physics.favorites");
+    let selection = items;
+    if (tab !== "all") {
+      const order = tab === "recent" ? recent : favorites;
+      const byId = new Map(items.map((item) => [item.id, item]));
+      selection = order.map((id) => byId.get(id)).filter(Boolean);
+    }
+    if (subject !== "すべて") selection = selection.filter((item) => item.subject === subject);
+    if (version.value === "3d") selection = selection.filter((item) => item.routes["3d"]);
+    selection = catalog.search(selection, search.value);
+    press("[data-tab]", "tab", tab);
+    press("[data-subject]", "subject", subject);
+    press("[data-layout]", "layout", layout);
+    list.dataset.layout = layout;
+    const title = tab === "recent" ? "最近見た教材" : tab === "favorites" ? "お気に入り" : "すべての教材";
+    $("heading").textContent = search.value.trim()
+      ? "検索結果"
+      : subject !== "すべて"
+        ? subject
+        : version.value === "3d"
+          ? "3D版"
+          : title;
+    document.querySelector("[data-simulator-count]").textContent = selection.length + "件";
+    const filters = $("filters");
+    filters.replaceChildren();
+    if (tab === "recent" && recent.length) {
+      const clear = el("button", "reset", "履歴を消す");
+      clear.onclick = () => {
+        if (!confirm("このブラウザで最近見た教材の履歴を消しますか？")) return;
+        for (const id of recent) catalog.set("physics.last." + id, "");
+        catalog.set("physics.recent", "[]");
+        render();
+      };
+      filters.append(clear);
+    }
+    if (search.value || version.value === "3d" || subject !== "すべて") {
+      const reset = el("button", "reset", "絞り込みを解除");
+      reset.onclick = resetView;
+      filters.append(reset);
+    }
+    list.replaceChildren(...selection.map(card));
+    if (!selection.length) {
+      const message =
+        tab === "favorites" && !favorites.length
+          ? "ハートを押すと、ここからすぐに開けます。"
+          : tab === "recent" && !recent.length
+            ? "開いた教材が新しい順にここに並びます。"
+            : "該当する教材がありません。検索語や分野を変えてみてください。";
+      const empty = el("div", "empty", message);
+      const back = el("button", "reset", "すべての教材を見る");
+      back.onclick = resetView;
+      empty.append(back);
+      list.append(empty);
+    }
+    updateAddress();
+  }
 
-function renderCategory(category, simulators) {
-  const section = document.createElement("section");
-  section.className = "section";
-
-  const shell = document.createElement("div");
-  shell.className = "shell";
-
-  const heading = document.createElement("h2");
-  heading.textContent = categoryLabels.get(category) ?? category;
-
-  const grid = document.createElement("div");
-  grid.className = "grid";
-  simulators.forEach((simulator) => grid.append(createCard(simulator)));
-
-  shell.append(heading, grid);
-  section.append(shell);
-  return section;
-}
-
-function renderSimulators(simulators) {
-  if (preferredVersion === "3d") simulators = simulators.filter(item => threeDIds.has(item.id));
-  const grouped = new Map();
-  simulators.forEach((simulator) => {
-    const group = grouped.get(simulator.category) ?? [];
-    group.push(simulator);
-    grouped.set(simulator.category, group);
-  });
-
-  listRoot.replaceChildren();
-  categoryOrder.forEach((category) => {
-    const group = grouped.get(category);
-    if (group?.length) {
-      listRoot.append(renderCategory(category, group));
+  for (const node of document.querySelectorAll("[data-icon]")) node.prepend(icon(node.dataset.icon));
+  for (const [name, symbol] of subjects) {
+    const b = el("button", "", name);
+    b.dataset.subject = name;
+    b.prepend(icon(symbol));
+    b.onclick = () => {
+      subject = name;
+      render();
+    };
+    $("subjects").append(b);
+  }
+  for (const b of document.querySelectorAll("[data-tab]")) {
+    b.onclick = () => {
+      tab = b.dataset.tab;
+      subject = "すべて";
+      search.value = "";
+      if (version.value === "3d") {
+        version.value = "re";
+        catalog.set("simulatorPreferredVersion", "re");
+      }
+      render();
+    };
+  }
+  for (const b of document.querySelectorAll("[data-layout]")) {
+    b.onclick = () => {
+      layout = b.dataset.layout;
+      catalog.set("physics.layout", layout);
+      render();
+    };
+  }
+  version.onchange = () => {
+    catalog.set("simulatorPreferredVersion", version.value);
+    render();
+  };
+  search.oninput = render;
+  document.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "/" && document.activeElement !== search) {
+      event.preventDefault();
+      search.focus();
+      search.select();
+    } else if (event.key === "Enter" && event.target === search) {
+      list.querySelector(".lesson")?.click();
     }
   });
-
-  [...grouped.keys()]
-    .filter((category) => !categoryOrder.includes(category))
-    .sort()
-    .forEach((category) => listRoot.append(renderCategory(category, grouped.get(category))));
-
-  countNode.textContent = `${simulators.length}件`;
-  const lastReviewed = simulators
-    .map((simulator) => simulator.lastReviewed)
-    .filter(Boolean)
-    .sort()
-    .at(-1);
-  reviewedNode.textContent = lastReviewed ?? "未確認";
-}
-
-async function loadSimulators() {
-  try {
-    const response = await fetch("./data/simulators.json", { cache: "no-store" });
-    if (!response.ok) {
-      throw new Error(`Failed to load simulator metadata: ${response.status}`);
-    }
-    const simulators = await response.json();
-    versionButtons.forEach((button) => {
-      button.addEventListener("click", () => setPreferredVersion(button.dataset.versionMode, simulators));
+  $("to-top").onclick = () => {
+    window.scrollTo(0, 0);
+    search.focus({ preventScroll: true });
+  };
+  window.addEventListener(
+    "scroll",
+    () => {
+      $("to-top").hidden = scrollY < 450;
+    },
+    { passive: true },
+  );
+  list.addEventListener("click", (event) => {
+    const a = event.target.closest("a");
+    if (!a) return;
+    catalog.set("physics.return", location.hash, true);
+    catalog.set("physics.scroll", String(scrollY), true);
+  });
+  catalog
+    .load()
+    .then((data) => {
+      const order = [...subjects.keys()];
+      items = data.sort((a, b) => order.indexOf(a.subject) - order.indexOf(b.subject));
+      render();
+      if (params.has("back")) {
+        const y = Number(catalog.get("physics.scroll", true));
+        if (Number.isFinite(y)) requestAnimationFrame(() => scrollTo(0, y));
+      }
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) render();
+      });
+      window.addEventListener("storage", (event) => {
+        if (["physics.favorites", "physics.recent"].includes(event.key)) render();
+      });
+    })
+    .catch((error) => {
+      console.error(error);
+      const retry = el("button", "reset", "再読み込み");
+      retry.onclick = () => location.reload();
+      list.replaceChildren("一覧を読み込めませんでした。", retry);
     });
-    setPreferredVersion(preferredVersion, []);
-    renderSimulators(simulators);
-  } catch (error) {
-    console.error(error);
-    listRoot.textContent = "シミュレータ一覧を読み込めませんでした。ローカルサーバー経由で開いてください。";
-    listRoot.classList.add("load-error");
-  }
-}
-
-loadSimulators();
+})();

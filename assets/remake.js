@@ -2,9 +2,15 @@
   const THEME_KEY = 'physics-remake-theme';
   const ZOOM_KEY = 'physics-remake-page-zoom';
   const ZOOM_VALUES = ['auto', 50, 60, 70, 80, 90, 100, 110, 125, 150, 175, 200];
+  function preference(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function remember(key,value) {
+    try { localStorage.setItem(key,value); } catch { /* Session-only display settings. */ }
+  }
   const state = {
-    theme: localStorage.getItem(THEME_KEY) || 'light',
-    zoom: localStorage.getItem(ZOOM_KEY) || 'auto',
+    theme: preference(THEME_KEY) || 'light',
+    zoom: preference(ZOOM_KEY) || 'auto',
     pan: false
   };
 
@@ -21,10 +27,6 @@
     const next = Number(value);
     if (!Number.isFinite(next)) return 100;
     return Math.min(200, Math.max(50, next));
-  }
-
-  function activeCanvasViewports() {
-    return Array.from(document.querySelectorAll('.remake-viewport.is-large'));
   }
 
   function applyTheme() {
@@ -44,34 +46,17 @@
 
   function setTheme(theme) {
     state.theme = theme === 'dark' ? 'dark' : 'light';
-    localStorage.setItem(THEME_KEY, state.theme);
+    remember(THEME_KEY, state.theme);
     applyTheme();
-  }
-
-  function applyZoomToViewport(viewport, zoom) {
-    const inner = viewport.querySelector('.remake-canvas-inner');
-    const canvas = inner && inner.querySelector('canvas');
-    if (!inner || !canvas) return;
-
-    const baseW = Number(viewport.dataset.baseWidth || canvas.getBoundingClientRect().width || canvas.width || 1);
-    const baseH = Number(viewport.dataset.baseHeight || canvas.getBoundingClientRect().height || canvas.height || 1);
-    viewport.dataset.baseWidth = String(baseW);
-    viewport.dataset.baseHeight = String(baseH);
-
-    inner.style.width = `${Math.ceil(baseW)}px`;
-    inner.style.height = `${Math.ceil(baseH)}px`;
-    canvas.style.transform = '';
-    viewport.dataset.zoom = String(zoom);
   }
 
   function applyZoom(zoom) {
     state.zoom = clampZoom(zoom);
-    localStorage.setItem(ZOOM_KEY, String(state.zoom));
+    remember(ZOOM_KEY, String(state.zoom));
     document.querySelectorAll('[data-remake-zoom-select]').forEach((select) => {
       select.value = String(state.zoom);
     });
     applyPageZoom(state.zoom);
-    activeCanvasViewports().forEach((viewport) => applyZoomToViewport(viewport, state.zoom));
   }
 
   function currentNumericZoom() {
@@ -106,10 +91,6 @@
   function resetView() {
     applyZoom('auto');
     window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
-    activeCanvasViewports().forEach((viewport) => {
-      viewport.scrollLeft = 0;
-      viewport.scrollTop = 0;
-    });
   }
 
   function setPan(enabled) {
@@ -117,9 +98,6 @@
     document.querySelectorAll('[data-remake-pan]').forEach((button) => {
       button.dataset.active = String(state.pan);
       button.setAttribute('aria-pressed', String(state.pan));
-    });
-    activeCanvasViewports().forEach((viewport) => {
-      viewport.classList.toggle('is-panning', state.pan);
     });
     document.body.classList.toggle('remake-page-panning', state.pan);
   }
@@ -151,14 +129,15 @@
 
   function showHelp() {
     const modal = document.querySelector('.remake-modal') || createModal();
-    modal.classList.add('is-open');
+    modal.showModal();
   }
 
   function createModal() {
-    const modal = document.createElement('div');
+    const modal = document.createElement('dialog');
+    modal.setAttribute("aria-label","リメイク版の使い方");
     modal.className = 'remake-modal';
     modal.innerHTML = `
-      <div class="remake-modal-card" role="dialog" aria-modal="true" aria-label="リメイク版の使い方">
+      <div class="remake-modal-card">
         <h2>リメイク版の使い方</h2>
         <p>再生、停止、リセット、モード切替、スライダー操作で物理量の変化を確認できます。</p>
         <p>ズームはページ全体の表示倍率を変えます。自動ではブラウザ幅に収まる倍率を計算します。</p>
@@ -167,7 +146,7 @@
       </div>`;
     modal.addEventListener('click', (event) => {
       if (event.target === modal || event.target.closest('[data-remake-close]')) {
-        modal.classList.remove('is-open');
+        modal.close();
       }
     });
     document.body.appendChild(modal);
@@ -197,75 +176,39 @@
     const reset = makeButton('表示リセット');
     reset.addEventListener('click', resetView);
 
-    tools.append(help, worksheet, light, dark, makeZoomSelect(), pan, reset);
+    const smaller = makeButton('−', { 'aria-label': '画面を縮小' });
+    const larger = makeButton('＋', { 'aria-label': '画面を拡大' });
+    function stepZoom(direction) {
+      const value = currentNumericZoom();
+      const sizes = ZOOM_VALUES.slice(1);
+      const next = direction > 0 ? sizes.find(x => x > value) : sizes.reverse().find(x => x < value);
+      if (next) applyZoom(next);
+    }
+    smaller.onclick = () => stepZoom(-1);
+    larger.onclick = () => stepZoom(1);
+    tools.append(smaller, makeZoomSelect(), larger, pan, reset, light, dark, worksheet, help);
 
     const shellInner = document.querySelector('.sim-shell-inner');
     const header = document.querySelector('.sim-shell-header');
     if (shellInner) {
-      shellInner.appendChild(tools);
+      const settings = document.createElement('details');
+      settings.className = 'lesson-settings';
+      const summary = document.createElement('summary');
+      summary.textContent = '表示設定';
+      summary.setAttribute('aria-label','表示設定・印刷・使い方');
+      settings.append(summary,tools);
+      shellInner.append(settings);
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && settings.open) {
+          settings.open = false;
+          summary.focus();
+        }
+      });
     } else if (header) {
       header.appendChild(tools);
     } else {
       document.body.insertBefore(tools, document.body.firstChild);
     }
-  }
-
-  function installCanvasToolbar(viewport) {
-    const toolbar = document.createElement('div');
-    toolbar.className = 'remake-canvas-toolbar';
-
-    const zoomDown = makeButton('-');
-    const zoomUp = makeButton('+');
-    const select = makeZoomSelect();
-    const pan = makeButton('パン', { 'data-remake-pan': 'true', 'aria-pressed': 'false' });
-    const reset = makeButton('リセット');
-
-    zoomDown.addEventListener('click', () => applyZoom(currentNumericZoom() - 10));
-    zoomUp.addEventListener('click', () => applyZoom(currentNumericZoom() + 10));
-    pan.addEventListener('click', () => setPan(!state.pan));
-    reset.addEventListener('click', resetView);
-
-    toolbar.append(zoomDown, zoomUp, select, pan, reset);
-    viewport.parentNode.insertBefore(toolbar, viewport);
-  }
-
-  function enableViewportDrag(viewport) {
-    let dragging = false;
-    let startX = 0;
-    let startY = 0;
-    let scrollLeft = 0;
-    let scrollTop = 0;
-
-    viewport.addEventListener('pointerdown', (event) => {
-      if (!state.pan || event.button !== 0) return;
-      dragging = true;
-      startX = event.clientX;
-      startY = event.clientY;
-      scrollLeft = viewport.scrollLeft;
-      scrollTop = viewport.scrollTop;
-      viewport.classList.add('is-dragging');
-      viewport.setPointerCapture(event.pointerId);
-      event.preventDefault();
-    });
-
-    viewport.addEventListener('pointermove', (event) => {
-      if (!dragging) return;
-      viewport.scrollLeft = scrollLeft - (event.clientX - startX);
-      viewport.scrollTop = scrollTop - (event.clientY - startY);
-    });
-
-    viewport.addEventListener('pointerup', (event) => {
-      dragging = false;
-      viewport.classList.remove('is-dragging');
-      if (viewport.hasPointerCapture(event.pointerId)) {
-        viewport.releasePointerCapture(event.pointerId);
-      }
-    });
-
-    viewport.addEventListener('pointercancel', () => {
-      dragging = false;
-      viewport.classList.remove('is-dragging');
-    });
   }
 
   function enablePageDrag() {
@@ -277,7 +220,7 @@
 
     document.addEventListener('pointerdown', (event) => {
       if (!state.pan || event.button !== 0) return;
-      if (event.target.closest('button, select, input, textarea, a, canvas, .remake-viewport')) return;
+      if (event.target.closest('button,select,input,textarea,a,summary,.sim-shell-header')) return;
       dragging = true;
       startX = event.clientX;
       startY = event.clientY;
@@ -285,7 +228,9 @@
       scrollTop = window.scrollY;
       document.body.classList.add('remake-page-dragging');
       event.preventDefault();
-    });
+      event.stopPropagation();
+      document.body.setPointerCapture(event.pointerId);
+    }, true);
 
     document.addEventListener('pointermove', (event) => {
       if (!dragging) return;
@@ -303,41 +248,6 @@
     });
   }
 
-  function wrapCanvas(canvas) {
-    if (canvas.closest('.remake-viewport') || canvas.dataset.remakeViewer === 'skip') return;
-    if (document.body.classList.contains('remake-spring-dashboard') && canvas.id === 'scene') return;
-
-    const rect = canvas.getBoundingClientRect();
-    const large = rect.width >= 220 && rect.height >= 140;
-    if (!large) return;
-    const viewport = document.createElement('div');
-    viewport.className = 'remake-viewport is-large';
-    viewport.dataset.baseWidth = String(Math.max(1, Math.round(rect.width)));
-    viewport.dataset.baseHeight = String(Math.max(1, Math.round(rect.height)));
-
-    const inner = document.createElement('div');
-    inner.className = 'remake-canvas-inner';
-
-    canvas.parentNode.insertBefore(viewport, canvas);
-    viewport.appendChild(inner);
-    inner.appendChild(canvas);
-
-    installCanvasToolbar(viewport);
-    enableViewportDrag(viewport);
-    applyZoomToViewport(viewport, state.zoom);
-  }
-
-  function installCanvasViewers() {
-    const enhance = () => {
-      Array.from(document.querySelectorAll('canvas')).forEach(wrapCanvas);
-      setPan(state.pan);
-      applyZoom(state.zoom);
-    };
-    requestAnimationFrame(enhance);
-    window.setTimeout(enhance, 350);
-    window.setTimeout(enhance, 1000);
-  }
-
   function installAutoFit() {
     window.addEventListener('resize', () => {
       if (state.zoom === 'auto') computeAutoPageZoom();
@@ -351,7 +261,7 @@
     if (document.querySelector('.remake-status-footer')) return;
     const footer = document.createElement('div');
     footer.className = 'remake-status-footer';
-    footer.innerHTML = '<span><strong>リメイク版</strong> 共通UI・テーマ・ズーム/パン対応</span><span>単位系: SI</span>';
+    footer.innerHTML = '<span>リメイク版</span><span>「表示設定」で拡大・縮小、配色変更、印刷ができます。</span>';
     document.body.appendChild(footer);
   }
 
@@ -359,7 +269,7 @@
     document.body.classList.add('remake-ui');
     installGlobalTools();
     enablePageDrag();
-    installCanvasViewers();
+    applyZoom(state.zoom);
     installAutoFit();
     installFooter();
     applyTheme();

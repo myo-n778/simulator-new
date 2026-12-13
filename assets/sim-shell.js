@@ -1,4 +1,15 @@
 (function () {
+  const scriptURL = document.currentScript.src;
+  const pathMatch = location.pathname.match(/\/simulators\/([a-z0-9-]+)\//);
+  if (pathMatch) {
+    document.documentElement.dataset.sim = pathMatch[1];
+    for (const path of ["../3d/topics.js","catalog-data.js"]) {
+      const script = document.createElement("script");
+      script.async = false;
+      script.src = new URL(path,scriptURL).href;
+      document.head.append(script);
+    }
+  }
   function resolveBasePath() {
     // The common script is under /assets/, while each simulator page is two
     // levels below the catalog. Resolve from the page, not from this script.
