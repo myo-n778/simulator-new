@@ -691,3 +691,44 @@ footer a {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Catalog art is independent of the version of a lesson that opens. */
+#figure-style {
+  display: inline-flex;
+  align-items: stretch;
+  margin-left: auto;
+  margin-right: 12px;
+  border: 1px solid #afbed5;
+  border-radius: 9px;
+  background: #fff;
+}
+#figure-style button {
+  min-height: 40px;
+  min-width: 59px;
+  color: #35476b;
+  font-size: 15px;
+  font-weight: 650;
+}
+#figure-style button:first-child { border-radius: 8px 0 0 8px; }
+#figure-style button:last-child { border-radius: 0 8px 8px 0; }
+#figure-style [aria-pressed="true"] { background: var(--blue); color: white; }
+img.preview { background: #e6edf5; object-fit: contain; }
+@media (max-width: 940px) {
+  #figure-style { margin-right: 0; }
+  .options { width: 100%; justify-content: space-between; }
+}
+@media (max-width: 550px) {
+  #figure-style button { min-width: 48px; min-height: 38px; font-size: 14px; }
+}
+@media (max-width: 360px) {
+  .bar { gap: 7px; }
+  .bar .result-title { gap: 6px; }
+  .result-title h2 { font-size: 21px; }
+  #figure-style button { min-width: 43px; padding-inline: 4px; }
+}
+/* A white backing keeps the favorite control visible on astronomical scenes. */
+[data-layout="grid"] .sim-card:has(img.preview) .save .icon {
+  background: #fffffff0;
+  box-shadow: 0 0 0 5px #fffffff0;
+  border-radius: 50%;
+}

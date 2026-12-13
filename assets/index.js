@@ -57,6 +57,8 @@
   let subject = subjects.has(params.get("subject")) ? params.get("subject") : "すべて";
   search.value = (params.get("q") || "").slice(0, 100);
   let layout = catalog.get("physics.layout") === "list" ? "list" : "grid";
+  const explicitFigure = ["line", "cg"].includes(params.get("figure")) ? params.get("figure") : "";
+  let figure = explicitFigure || (catalog.get("physics.figure") === "cg" ? "cg" : "line");
   let items = [];
   let favorites = [];
   const previews = new IntersectionObserver(
@@ -64,7 +66,21 @@
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue;
         previews.unobserve(target);
-        window.drawPhysicsPreview(target, target.dataset.preview);
+        if (!target.isConnected) continue;
+        if (target.tagName === "IMG") {
+          const id = target.dataset.preview;
+          target.onerror = () => {
+            if (!target.isConnected) return;
+            const canvas = el("canvas", "preview");
+            canvas.dataset.preview = id;
+            canvas.setAttribute("aria-hidden", "true");
+            target.replaceWith(canvas);
+            window.drawPhysicsPreview(canvas, id);
+          };
+          target.src = "./assets/cg/" + encodeURIComponent(id) + ".webp";
+        } else {
+          window.drawPhysicsPreview(target, target.dataset.preview);
+        }
       }
     },
     { rootMargin: "340px" },
@@ -76,6 +92,7 @@
     if (tab !== "all") state.set("tab", tab);
     if (search.value) state.set("q", search.value);
     if (version.value !== "re") state.set("version", version.value);
+    if (figure === "cg" || explicitFigure === "line") state.set("figure", figure);
     const hash = state.size ? "#" + state : "";
     if (location.hash !== hash) history.replaceState(null, "", location.pathname + location.search + hash);
   }
@@ -113,7 +130,8 @@
     wave: "波形の移動と、決めた位置での振動を同時に見ます。",
     "wave-reflection": "同じ波を自由端と固定端に送り、反射した波の向きを比べます。",
     "circular-wave": "円周上の点の高さを横に書き出して、正弦波ができる様子を追います。",
-    "air-column-resonance": "管の長さや端の条件を変え、空気の振動と疎密を観察します。",
+    "air-column-resonance": "管口の空気の動きと、開口端補正による腹の位置の変化を追います。",
+    "radiation-shielding": "紙やアルミ板に当てて、α線・β線・γ線の進み方を比べます。",
     "light-rgb": "赤・緑・青の光の強さを変え、重なった場所の色を調べます。",
     "gas-molecule": "温度を変え、分子の動きと速さの分布を見比べます。",
     "ideal-gas-process": "等温・定圧・定積・断熱の各変化を、ピストンとグラフで比べます。",
@@ -132,7 +150,13 @@
     const link = el("a", "lesson is-primary");
     link.href = item.routes[primary];
     link.setAttribute("aria-label", item.title + "（" + catalog.versions[primary] + "）");
-    const art = el("canvas", "preview");
+    const art = el(figure === "cg" ? "img" : "canvas", "preview");
+    if (figure === "cg") {
+      art.alt = "";
+      art.width = 640;
+      art.height = 320;
+      art.decoding = "async";
+    }
     art.dataset.preview = item.id;
     art.setAttribute("aria-hidden", "true");
     link.append(art);
@@ -199,6 +223,7 @@
     press("[data-tab]", "tab", tab);
     press("[data-subject]", "subject", subject);
     press("[data-layout]", "layout", layout);
+    press("[data-figure]", "figure", figure);
     list.dataset.layout = layout;
     const title = tab === "recent" ? "最近見た教材" : tab === "favorites" ? "お気に入り" : "すべての教材";
     $("heading").textContent = search.value.trim()
@@ -270,6 +295,13 @@
     b.onclick = () => {
       layout = b.dataset.layout;
       catalog.set("physics.layout", layout);
+      render();
+    };
+  }
+  for (const button of document.querySelectorAll("[data-figure]")) {
+    button.onclick = () => {
+      figure = button.dataset.figure;
+      catalog.set("physics.figure", figure);
       render();
     };
   }

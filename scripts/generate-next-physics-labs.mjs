@@ -50,10 +50,10 @@ const labs = [
   ["compton-scattering", "コンプトン効果", "原子", "光子の運動量・散乱角・波長変化", "コンプトン効果、光子の運動量、エネルギー・運動量保存", "散乱角によるX線の波長変化と電子の反跳を確認する。"],
   ["binding-energy-curve", "原子核の結合エネルギー曲線", "原子", "質量数・核子当たり結合エネルギー", "結合エネルギー、質量欠損、核分裂・核融合", "鉄付近で核子当たり結合エネルギーが最大になることを確認する。"],
   ["fission-chain-reaction", "核分裂連鎖反応", "原子", "中性子増倍率・臨界・世代", "核分裂、連鎖反応、中性子増倍率、臨界", "増倍率により反応が減衰・一定・増大する違いを確認する。"],
-  ["radiation-shielding", "放射線の透過と遮蔽", "原子", "半価層・吸収係数・材質", "指数減衰、吸収係数、半価層、遮蔽", "放射線の種類と遮蔽材・厚さから透過率を比較する。"]
+  ["radiation-shielding", "放射線の透過と遮蔽", "原子", "α線・β線・γ線と遮蔽材", "α線・β線の飛程、γ線・X線・中性子線の減弱、半価層", "紙・アルミ板・鉛などに放射線を当て、止まる位置と透過率を比べる。"]
 ];
 
-const html = lab => `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${lab[1]}シミュレータ</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><link rel="stylesheet" href="../../assets/common-sim.css"><link rel="stylesheet" href="../../assets/physics-lab.css"><script src="../../assets/sim-shell.js"></script></head><body><script>PhysicsSimShell.create({title:${JSON.stringify(lab[1])},subtitle:${JSON.stringify(lab[3])},basePath:'../../'});</script><main id="physics-lab-root"></main><script>window.PHYSICS_LAB_ID=${JSON.stringify(lab[0])};</script><script src="../../assets/physics-lab-next.js"></script></body></html>\n`;
+const html = lab => `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${lab[1]}シミュレータ</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><link rel="stylesheet" href="../../assets/common-sim.css"><link rel="stylesheet" href="../../assets/physics-lab.css"><script src="../../assets/sim-shell.js"></script></head><body><script>PhysicsSimShell.create({title:${JSON.stringify(lab[1])},subtitle:${JSON.stringify(lab[3])},basePath:'../../'});</script><main id="physics-lab-root"></main><script>window.PHYSICS_LAB_ID=${JSON.stringify(lab[0])};</script>${lab[0] === "radiation-shielding" ? '<script src="./transport.js"></script>' : ""}<script src="../../assets/physics-lab-next.js"></script></body></html>\n`;
 
 for (const lab of labs) {
   const dir = path.join(root, "simulators", lab[0]);
@@ -76,7 +76,7 @@ const additions = labs.map(([id, title, category, , physicsModel, purpose]) => (
   dependencies: [],
   physicsModel,
   purpose,
-  lastReviewed: "2026-08-24"
+  lastReviewed: id === "radiation-shielding" ? "2026-12-14" : "2026-08-24"
 }));
 
 const next = [...kept, ...additions];

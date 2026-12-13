@@ -1010,12 +1010,7 @@
     calc(s,t){const g=Math.min(s.generations,Math.floor(t*1.5)% (s.generations+1)),current=s.initial*s.factor**g,total=Math.abs(s.factor-1)<1e-9?s.initial*(g+1):s.initial*(s.factor**(g+1)-1)/(s.factor-1),end=s.initial*s.factor**s.generations,max=Math.max(s.initial,end,1);const points=Array.from({length:s.generations+1},(_,i)=>[i/s.generations,clamp((s.initial*s.factor**i)/max,0,1)]);const state=s.factor<.975?"未臨界":s.factor>1.025?"超臨界":"臨界";return{metrics:[metric("現在世代",`${g}`),metric("現在の中性子数",fmt(current)),metric("累積反応の目安",fmt(total)),metric("状態",state)],visual:graph({title:`${state}：世代ごとの中性子数`,xLabel:"世代",yLabel:"相対数",curves:[{color:state==="臨界"?"#087f5b":state==="超臨界"?"#dc4c45":"#2364aa",points}],markerX:g/s.generations,legend:[{label:"中性子数",color:state==="超臨界"?"#dc4c45":"#2364aa"}]})};}
   });
 
-  add("radiation-shielding", {
-    title:"放射線の透過と遮蔽",subtitle:"吸収係数・半価層・透過率",lead:"放射線の種類と遮蔽材を選び、厚さによる強度の指数減衰を比較します。",
-    formula:"I = I₀e^(−μx)\n半価層 x₁/₂ = ln2/μ",focus:"遮蔽効果は材質だけでなく、放射線の種類とエネルギーにも強く依存します。",
-    controls:[select("radiation","放射線","gamma",[["gamma","γ線"],["xray","X線"],["neutron","中性子"]]),select("material","遮蔽材","lead",[["lead","鉛"],["concrete","コンクリート"],["aluminum","アルミニウム"],["polyethylene","ポリエチレン"]]),range("thickness","遮蔽厚さ x",0,50,.5,5," cm")],
-    calc(s){const table={gamma:{lead:1.25,concrete:.12,aluminum:.15,polyethylene:.08},xray:{lead:5,concrete:.35,aluminum:.5,polyethylene:.12},neutron:{lead:.02,concrete:.08,aluminum:.03,polyethylene:.12}},mu=table[s.radiation][s.material],trans=Math.exp(-mu*s.thickness),hvl=Math.log(2)/mu;const particles=Array.from({length:36},(_,i)=>{const y=.2+(i%12)*.055,x=.08+Math.floor(i/12)*.09;return{x,y,r:3,color:"#7c3aed",stroke:false};});const passed=Math.round(36*trans);return{metrics:[metric("線減弱係数 μ",`${fmt(mu)} cm⁻¹`),metric("半価層",`${fmt(hvl)} cm`),metric("透過率",`${fmt(trans*100,2)} %`),metric("減弱率",`${fmt((1-trans)*100,2)} %`)],visual:diagram({title:"厚さとともに指数関数的に減衰",rects:[{x:.38,y:.12,w:clamp(s.thickness/50*.28,.01,.28),h:.76,fill:s.material==="lead"?"#9ca3af":s.material==="concrete"?"#d6d3d1":s.material==="aluminum"?"#dbeafe":"#dcfce7",stroke:"#667085"}],circles:[...particles,...Array.from({length:passed},(_,i)=>({x:.72+(i%9)*.025,y:.28+Math.floor(i/9)*.11,r:3,color:"#087f5b",stroke:false}))],arrows:[{a:[.08,.5],b:[.36,.5],color:"#7c3aed"},{a:[.68,.5],b:[.9,.5],color:"#087f5b"}],texts:[{text:"入射放射線",x:.2,y:.12,color:"#7c3aed"},{text:`遮蔽材 ${s.thickness} cm`,x:.52,y:.92},{text:`透過 ${fmt(trans*100,1)}%`,x:.8,y:.15,color:"#087f5b"}]})};}
-  });
+  if (window.PHYSICS_LAB_ID === "radiation-shielding") add("radiation-shielding", window.RadiationLab);
 
   // DOMAIN_SCENARIOS
 
@@ -1085,6 +1080,7 @@
       inputs.set(control.key, { input, output, control });
       input.addEventListener("input", () => {
         state[control.key] = control.type === "range" ? Number(input.value) : input.value;
+        scenario.change?.({root,inputs,state},control.key);
         if (scenario.tau && control.key === "ratio") elapsed = state.ratio * scenario.tau(state);
         if (scenario.duration) {
           const end = scenario.duration(state);
@@ -1178,6 +1174,7 @@
       if (playButton) playButton.textContent = "再生";
       status.textContent = timeRelevant ? "停止中" : "初期条件に戻しました。";
       for (const { input, control } of inputs.values()) { input.value = control.value; state[control.key] = control.type === "range" ? Number(control.value) : control.value; }
+      scenario.change?.({root,inputs,state},"reset");
       updateOutputs(); setZoom(1, true); render();
     }
 
@@ -1202,11 +1199,11 @@
       stepButton.addEventListener("click", () => {
         playing = false; playButton.textContent = "再生";
         const step = scenario.tau ? .2*scenario.tau(state) : .2;
-        status.textContent = "時刻 "+fmt(Math.min(limit(),elapsed+step))+" s"; advance(step);
+        status.textContent = scenario.stepLabel || ("時刻 "+fmt(Math.min(limit(),elapsed+step))+" s"); advance(step);
       });
       advancePlayback = delta => {
         const rate = scenario.tau ? clamp(scenario === scenarios["lr-circuit"] ? .01 : 1, scenario.tau(state)*.18, scenario.tau(state)) : 1;
-        advance(delta*rate);
+        advance(delta*rate*(scenario.rate?.() ?? 1));
       };
     }
     root.querySelector("[data-action=reset]").addEventListener("click", reset);
@@ -1232,7 +1229,10 @@
       else if (!timeRelevant && scenario !== scenarios["xray-bragg"]) render();
       lastFrame = now; requestAnimationFrame(animate);
     }
-    updateOutputs(); reset(); requestAnimationFrame(animate);
+    scenario.mount?.({root,inputs,state,render});
+    updateOutputs(); reset();
+    if (scenario.autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches) playButton.click();
+    requestAnimationFrame(animate);
   }
 
   launch();
