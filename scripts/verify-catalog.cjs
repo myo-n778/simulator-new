@@ -189,11 +189,22 @@ async function verify() {
       await p.setViewportSize({ width: w, height: 860 });
       for (const mode of ["list", "grid"]) {
         await p.locator("button[data-layout=" + mode + "]").click();
+        const offset = await p.locator("#layout button").evaluateAll((buttons) =>
+          Math.max(
+            ...buttons.map((button) => {
+              const icon = button.querySelector("svg").getBoundingClientRect();
+              const box = button.getBoundingClientRect();
+              return Math.abs(icon.left + icon.width / 2 - box.left - box.width / 2);
+            }),
+          ),
+        );
+        assert(offset < 1, "layout icon off center at " + w);
         const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         assert(overflow < 2, "catalog " + mode + " overflows at " + w + " by " + overflow);
       }
       out.widths.push(w);
     }
+    out.layoutIcons = true;
     await p.locator("footer a").click();
     await p.locator("details").first().waitFor();
     assert.equal(await p.locator("details").count(), 7);

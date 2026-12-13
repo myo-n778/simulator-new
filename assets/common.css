@@ -457,7 +457,7 @@ h3 {
   }
 }
 @media (max-width: 1120px) {
-  [data-layout="grid"] {
+  [data-simulator-list][data-layout="grid"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   #subjects button {
@@ -498,7 +498,7 @@ h3 {
   }
 }
 @media (max-width: 780px) {
-  [data-layout="grid"] {
+  [data-simulator-list][data-layout="grid"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .top {
@@ -590,7 +590,7 @@ h3 {
   .searchbox .icon {
     width: 19px;
   }
-  [data-layout="grid"] {
+  [data-simulator-list][data-layout="grid"] {
     gap: 12px;
   }
   .options {
@@ -658,7 +658,7 @@ h3 {
   }
 }
 @media (max-width: 360px) {
-  [data-layout="grid"] {
+  [data-simulator-list][data-layout="grid"] {
     grid-template-columns: 1fr;
   }
   #collections {
