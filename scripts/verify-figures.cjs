@@ -121,6 +121,29 @@ async function main() {
     await el("canvas.preview").first().waitFor();
     await page.goto(new URL("./?test=sharecg#figure=cg", base).href);
     await el("img.preview[src]").first().waitFor();
+    // Reuse the document so a reload cannot mask a stale hash or history entry.
+    const shared = new URL(page.url());
+    shared.hash = new URLSearchParams({
+      subject: "波動", q: "開口端補正", version: "original", figure: "line",
+    }).toString();
+    const air = el('[data-simulator-id="air-column-resonance"] canvas.preview');
+    await page.goto(shared.href);
+    await air.waitFor();
+    assert.equal(await count(), 1);
+    assert.equal(await el("#version").inputValue(), "original");
+    assert.equal(await el('[data-subject="波動"]').getAttribute("aria-pressed"), "true");
+    await el("a.skip").press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "results");
+    assert.equal(page.url(), shared.href);
+    await page.goBack();
+    await el("img.preview[src]").first().waitFor();
+    assert.equal(await count(), courses.length);
+    assert.equal(await el("#search").inputValue(), "");
+    assert.equal(await el("#version").inputValue(), "re");
+    await page.goForward();
+    await air.waitFor();
+    assert.equal(await count(), 1);
+    assert.equal(await el("#search").inputValue(), "開口端補正");
     const fallback = await browser.newPage();
     await fallback.route(/\/assets\/cg\/momentum\.webp$/, (route) => route.abort());
     await fallback.goto(new URL("./#figure=cg", base).href);
@@ -146,6 +169,7 @@ async function main() {
       favorites: true,
       storage: true,
       shareLinks: true,
+      sameTabHistory: true,
       layouts: 14,
       fallback: true,
     });

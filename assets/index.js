@@ -50,15 +50,20 @@
     if (text) node.textContent = text;
     return node;
   }
-  const params = new URLSearchParams(location.hash.slice(1));
-  const pref = params.get("version") || catalog.get("simulatorPreferredVersion");
-  version.value = Object.hasOwn(catalog.versions, pref) ? pref : "re";
-  let tab = ["favorites", "recent"].includes(params.get("tab")) ? params.get("tab") : "all";
-  let subject = subjects.has(params.get("subject")) ? params.get("subject") : "すべて";
-  search.value = (params.get("q") || "").slice(0, 100);
   let layout = catalog.get("physics.layout") === "list" ? "list" : "grid";
-  const explicitFigure = ["line", "cg"].includes(params.get("figure")) ? params.get("figure") : "";
-  let figure = explicitFigure || (catalog.get("physics.figure") === "cg" ? "cg" : "line");
+  let tab, subject, explicitFigure, figure;
+  function readAddress() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const pref = params.get("version") || catalog.get("simulatorPreferredVersion");
+    version.value = Object.hasOwn(catalog.versions, pref) ? pref : "re";
+    tab = ["favorites", "recent"].includes(params.get("tab")) ? params.get("tab") : "all";
+    subject = subjects.has(params.get("subject")) ? params.get("subject") : "すべて";
+    search.value = (params.get("q") || "").slice(0, 100);
+    explicitFigure = ["line", "cg"].includes(params.get("figure")) ? params.get("figure") : "";
+    figure = explicitFigure || (catalog.get("physics.figure") === "cg" ? "cg" : "line");
+    return params.has("back");
+  }
+  let restoreScroll = readAddress();
   let items = [];
   let favorites = [];
   const previews = new IntersectionObserver(
@@ -310,6 +315,24 @@
     render();
   };
   search.oninput = render;
+  // A skip link moves focus within the list without replacing a shared filter URL.
+  document.querySelector("a.skip").onclick = (event) => {
+    event.preventDefault();
+    $("results").focus({ preventScroll: true });
+    $("results").scrollIntoView();
+  };
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#results") return;
+    restoreScroll = readAddress();
+    if (items.length) showAddress();
+  });
+  function showAddress() {
+    render();
+    if (restoreScroll) {
+      const y = Number(catalog.get("physics.scroll", true));
+      if (Number.isFinite(y)) requestAnimationFrame(() => scrollTo(0, y));
+    }
+  }
   document.addEventListener("keydown", (event) => {
     if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "/" && document.activeElement !== search) {
@@ -342,11 +365,7 @@
     .then((data) => {
       const order = [...subjects.keys()];
       items = data.sort((a, b) => order.indexOf(a.subject) - order.indexOf(b.subject));
-      render();
-      if (params.has("back")) {
-        const y = Number(catalog.get("physics.scroll", true));
-        if (Number.isFinite(y)) requestAnimationFrame(() => scrollTo(0, y));
-      }
+      showAddress();
       window.addEventListener("pageshow", (event) => {
         if (event.persisted) render();
       });
