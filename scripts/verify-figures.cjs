@@ -36,6 +36,9 @@ async function main() {
             while (!img.src && performance.now() < end) await new Promise(requestAnimationFrame);
             if (!img.src) throw Error("No image " + img.dataset.preview);
             await img.decode();
+            // A decoded async image may still be waiting for its first paint.
+            // Sample on the far side of a paint, not in the decode microtask.
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const c = document.createElement("canvas");
             c.width = 64;
             c.height = 32;
@@ -43,11 +46,14 @@ async function main() {
             ctx.drawImage(img, 0, 0, 64, 32);
             const pixels = ctx.getImageData(0, 0, 64, 32).data;
             let ink = 0,
+              opaque = 0,
               key = 0;
             for (let i = 0; i < pixels.length; i += 4) {
+              if (pixels[i + 3] === 255) opaque++;
               if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 585) ink++;
               key = (Math.imul(key, 31) + pixels[i] * 5 + pixels[i + 1] * 3 + pixels[i + 2]) | 0;
             }
+            if (opaque !== c.width * c.height) throw Error("Unpainted pixels in " + img.dataset.preview);
             info.push([
               img.dataset.preview,
               img.naturalWidth,
@@ -67,7 +73,12 @@ async function main() {
       assert.equal(h, 320);
       assert(ink > 30, id + " blank");
     }
-    assert.equal(new Set(checks.map((c) => c[4])).size, courses.length, "duplicate image");
+    const fingerprints = new Map();
+    for (const [id, , , , key] of checks) {
+      assert(!fingerprints.has(key), "Matching previews: " + id + " and " + fingerprints.get(key));
+      fingerprints.set(key, id);
+    }
+    assert.equal(fingerprints.size, courses.length);
     out.cg = checks.length;
     await page.evaluate(() => scrollTo(0, 0));
     await el("#version").selectOption("3d");
