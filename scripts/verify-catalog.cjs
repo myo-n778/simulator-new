@@ -160,6 +160,9 @@ async function verify() {
     await p.locator(".lesson-menu input").fill("ドップラー");
     await p.locator(".lesson-menu input").press("Enter");
     await p.locator("#world").waitFor();
+    // The canvas loads before the menu's catalog request. Wait for the destination
+    // to be usable before following the return link, including on slower networks.
+    await p.locator(".lesson-menu .jump").waitFor();
     assert.equal(await p.locator("#topic").inputValue(), "doppler-effect");
     out.standaloneTo3D = true;
     await p.locator("[data-catalog-back]").click();
