@@ -16,33 +16,35 @@
   PhysicsSimShell.create({title: "気柱の共鳴", subtitle: "空気の変位と圧力の変化", basePath: "../../"});
 </script>
 <main class="app air">
-  <section class="stage" aria-label="気柱の共鳴の観察">
-    <div class="stage-head">
-      <h1 id="modeTitle">片端閉管の基本振動</h1>
-    </div>
-    <div class="drawing"><canvas id="scene" role="img" aria-label="空気の動きと同じ場所の変位のグラフ"></canvas></div>
-    <div class="legend">
-      <span><i class="pin"></i>管口の粒子</span>
-      <span><i class="hot"></i>密</span><span><i class="cool"></i>疎</span>
-      <span><i class="node"></i>変位の節</span><span><i class="belly"></i>変位の腹</span>
-    </div>
-    <div class="transport">
-      <div class="actions">
-        <button type="button" class="primary" id="playPause">一時停止</button>
-        <button type="button" id="stepForward">1コマ進める</button>
-        <button type="button" id="reset">位相を戻す</button>
+  <section class="stage-rail" aria-label="気柱の共鳴の観察">
+    <div class="stage">
+      <div class="stage-head">
+        <h1 id="modeTitle">片端閉管の基本振動</h1>
       </div>
-      <label for="speed" class="speed">速さ<input id="speed" type="range" min="0.1" max="3" step=".1" value="1"><output id="speedText"></output></label>
-    </div>
-    <div class="phase">
-      <label for="phase">位相</label><input id="phase" type="range" min="0" max="1" step="0.001" value="0">
-      <output id="phaseReadout"></output>
-    </div>
-    <p id="statusText" aria-live="polite"></p>
-    <div class="observations">
-      <div>共鳴振動数 <i>f</i><strong id="frequencyReadout"></strong></div>
-      <div>波長 <i>λ</i><strong id="wavelengthReadout"></strong></div>
-      <div>実効長 <i>L′</i><strong id="effectiveReadout"></strong></div>
+      <div class="drawing"><canvas id="scene" role="img" aria-label="空気の動きと同じ場所の変位のグラフ"></canvas></div>
+      <div class="legend">
+        <span><i class="pin"></i>管口の粒子</span>
+        <span><i class="hot"></i>密</span><span><i class="cool"></i>疎</span>
+        <span><i class="node"></i>変位の節</span><span><i class="belly"></i>変位の腹</span>
+      </div>
+      <div class="transport">
+        <div class="actions">
+          <button type="button" class="primary" id="playPause">一時停止</button>
+          <button type="button" id="stepForward">1コマ進める</button>
+          <button type="button" id="reset">位相を戻す</button>
+        </div>
+        <label for="speed" class="speed">速さ<input id="speed" type="range" min="0.1" max="3" step=".1" value="1"><output id="speedText"></output></label>
+      </div>
+      <div class="phase">
+        <label for="phase">位相</label><input id="phase" type="range" min="0" max="1" step="0.001" value="0">
+        <output id="phaseReadout"></output>
+      </div>
+      <p id="statusText" aria-live="polite"></p>
+      <div class="observations">
+        <div>共鳴振動数 <i>f</i><strong id="frequencyReadout"></strong></div>
+        <div>波長 <i>λ</i><strong id="wavelengthReadout"></strong></div>
+        <div>実効長 <i>L′</i><strong id="effectiveReadout"></strong></div>
+      </div>
     </div>
   </section>
   <aside class="panel" aria-label="管と振動の条件">

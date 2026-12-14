@@ -49,11 +49,7 @@ select { font: inherit; }
   box-shadow: 0 14px 36px rgba(35, 54, 86, 0.08);
 }
 
-.lab-panel {
-  position: sticky;
-  top: 76px;
-  padding: 16px;
-}
+.lab-panel { padding: 16px; min-width: 0; }
 
 .lab-panel h1 {
   margin: 0;
@@ -101,12 +97,24 @@ select { font: inherit; }
 
 .lab-field select {
   width: 100%;
-  min-height: 38px;
-  padding: 6px 9px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 34px 6px 10px;
   border: 1px solid var(--lab-line);
   border-radius: 8px;
-  background: #fff;
+  /* Native WebKit menus can ignore min-height. Keep the select and its
+     keyboard actions, drawing only the arrow in normal colour modes. */
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, #34445b 50%) right 17px center / 6px 6px no-repeat,
+    linear-gradient(135deg, #34445b 50%, transparent 50%) right 11px center / 6px 6px no-repeat,
+    #fff;
   color: var(--lab-ink);
+  cursor: pointer;
+}
+
+@media (forced-colors: active) {
+  .lab-field select { appearance: auto; background: none; padding-right: 8px; }
 }
 
 .lab-actions {
@@ -134,9 +142,7 @@ select { font: inherit; }
   color: #fff;
 }
 
-.lab-stage {
-  overflow: hidden;
-}
+.lab-stage { min-width: 0; overflow: hidden; }
 
 .lab-stage-head {
   display: flex;
@@ -173,12 +179,20 @@ select { font: inherit; }
   background: #fff;
 }
 
+.lab-results {
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--lab-line);
+  border-radius: 10px;
+  overflow: clip;
+  background: var(--lab-surface);
+}
+
 .lab-readouts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding: 12px;
-  border-top: 1px solid var(--lab-line);
   background: var(--lab-panel);
 }
 
@@ -245,12 +259,6 @@ select { font: inherit; }
   font-weight: 700;
 }
 
-@media (max-width: 900px) {
-  .lab-layout { grid-template-columns: 1fr; }
-  .lab-panel { position: static; }
-  .lab-canvas { height: 480px; }
-}
-
 @media (max-width: 600px) {
   .physics-lab { width: min(100% - 18px, 1240px); padding-top: 10px; }
   .lab-panel { padding: 13px; }
@@ -286,12 +294,12 @@ select { font: inherit; }
 .lab-actions button, .lab-comparison button { min-height: 40px; }
 .lab-field input[type=range] { accent-color: #1454ad; cursor: pointer; }
 @media (min-width:761px) and (max-width:900px) {
-  .lab-layout { grid-template-columns: minmax(233px,31%) minmax(0,1fr); gap: 10px; }
   .lab-panel { padding: 12px; }
   .lab-stage-head { flex-direction:column; gap:3px; }
   .lab-stage-note { text-align:left; }
   .lab-readouts { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .lab-canvas-wrap { padding: 6px; }
+  .lab-canvas { height: min(58vh, 480px); }
 }
 @media(max-width:760px) {
   .lab-layout { grid-template-columns:minmax(0,1fr);gap:9px; }
@@ -302,22 +310,149 @@ select { font: inherit; }
   .lab-canvas-wrap { grid-row:2; padding:4px; border-radius:8px; }
   .lab-canvas { height:clamp(253px,38svh,380px); min-height:253px; }
   .lab-panel { grid-row:3; padding:12px; }
-  .lab-readouts { grid-row:4; }
-  .lab-comparison { grid-row:5; background:white; border:1px solid var(--lab-line); border-radius:8px; margin:0; }
+  .lab-results { margin-top: 9px; }
+  .lab-comparison { margin: 0; }
   .lab-panel h1 { font-size:17px; }
   .lab-lead { margin:4px 0 0; }
   .lab-controls { margin:10px 0; gap:10px; }
-  .lab-field input[type=range] { min-height:30px; }
+  .lab-panel :is(input[type=range], select, button), .lab-comparison button { min-height:40px; }
+  .lab-field { gap: 3px; }
+  .lab-field-head, .lab-comparison p, .lab-compare-row { font-size:14px; }
+  .lab-readout span { font-size:13px; white-space:normal; overflow-wrap:anywhere; }
+  .lab-readout strong { font-size:16px; }
+  .lab-comparison summary { padding:10px 4px; font-size:15px; }
 }
 @media(max-width:760px) and (min-height:680px) {
   .lab-canvas-wrap { position:sticky; top:62px; z-index:2; }
   .lab-panel :is(input,select,button) { scroll-margin-top:calc(38svh + 90px); }
-  .lab-layout:has(.lab-comparison details[open]) .lab-canvas-wrap { position:static; }
+  .physics-lab:has(.lab-comparison details[open]) .lab-canvas-wrap { position:static; }
 }
-@media(min-width:761px) and (min-height:680px) {
-  .lab-layout { align-items:stretch; }
-  .lab-panel { align-self:start; }
-  .lab-stage { overflow:clip; }
-  .lab-canvas-wrap { position:sticky; top:64px; z-index:1; }
-  .lab-stage:has(.lab-comparison details[open]) .lab-canvas-wrap { position:static; }
+
+/* The two columns share one page scroll. Only the drawing may stick inside
+   its own space, which ends above the readings and comparison controls. */
+@media (min-width:761px) {
+  .physics-lab {
+    --lab-top: 68px;
+    display: grid;
+    grid-template-columns: minmax(240px, min(31%, 330px)) minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: start;
+  }
+  .lab-layout { display: contents; }
+  .lab-panel {
+    grid-row: 1 / 4;
+    position: sticky;
+    /* A tall panel moves with the page until its last control is in view. */
+    top: min(var(--lab-top), calc(100dvh - var(--panel-height, 100dvh) - 12px));
+  }
+  .lab-stage {
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    overflow: clip;
+    border-bottom: none;
+    border-radius: 10px 10px 0 0;
+  }
+  .lab-results { grid-column: 2; border-radius: 0 0 10px 10px; }
+  .lab-canvas-wrap { flex: 1 0 auto; }
+  .lab-canvas { position: sticky; top: var(--lab-top); }
+  .lab-explanation {
+    grid-column: 2;
+    min-width: 0;
+    margin-top: 14px;
+    overflow-wrap: anywhere;
+  }
+  .physics-lab :is(input, select, button, summary, .lab-readouts, .lab-explanation) {
+    scroll-margin-block: calc(var(--lab-top) + 10px) 14px;
+  }
+
+  .lab-controls { gap: 9px; margin-top: 12px; }
+  .lab-field { gap: 2px; min-width: 0; }
+  .lab-field-head { font-size: 15px; color: #34445b; flex-wrap: wrap; gap: 2px 8px; }
+  .lab-field output { margin-left: auto; color: #174e92; }
+  .lab-panel :is(input[type=range],select,button) { min-height: 42px; }
+  .lab-field input[type=range] { margin: 0; }
+  .lab-panel button { font-size: 15px; padding-inline: 10px; }
+  .lab-panel .rad-options button { font-size: 14px; }
+  .lab-actions { margin-top: 12px; gap: 6px; }
+  .lab-lead, .lab-status, .lab-stage-note { font-size: 14px; }
+  .lab-stage-head { align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 14px; }
+  .lab-stage .lab-view-tools button { min-height: 38px; min-width: 38px; font-size: 15px; }
+  .lab-stage .lab-view-tools output { font-size: 14px; }
+  .lab-readout span {
+    font-size: 14px;
+    line-height: 1.4;
+    color: #45556b;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  .lab-readout strong { font-size: clamp(17px,1.5vw,20px); line-height: 1.35; }
+  .lab-comparison { margin: 0; padding: 14px; }
+  .lab-comparison > button, .lab-comparison summary {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 15px;
+    line-height: 1.5;
+    font-weight: 700;
+  }
+  .lab-comparison summary { border-radius: 7px; background: #eaf2fc; }
+  .lab-comparison summary:hover, .lab-comparison > button:hover { background: #dceafb; }
+  .lab-comparison p, .lab-explanation p, .lab-formula, .lab-compare-pair figcaption {
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  .lab-comparison p { margin: 9px 0; }
+  .lab-comparison details { margin: 0; }
+  .lab-comparison > div:not(:empty) { margin-top: 14px; }
+  .lab-compare-row { min-width: 0; font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  .lab-compare-track { height: 8px; margin-top: 5px; }
+  .lab-explanation h2 { font-size: 17px; }
+  .physics-lab :is(input, select, button, summary):focus-visible {
+    outline: 3px solid #125ebd;
+    outline-offset: 2px;
+  }
+}
+
+@media (min-width:761px) and (max-height:750px) {
+  .lab-panel { padding-block: 10px; }
+  .lab-controls { gap: 6px; margin-top: 8px; }
+  .lab-field { gap: 0; }
+  .lab-actions { margin-top: 8px; }
+  .lab-status { margin-top: 6px; }
+}
+@media (min-width:761px) and (max-height:560px) {
+  .physics-lab { padding-top: 10px; }
+  .lab-stage-head { padding-block: 6px; }
+  .lab-canvas-wrap { padding-block: 6px; }
+}
+
+/* Keep the full-size diagram in view until the bottom of a tall control
+   panel is reachable. The extra travel belongs only to the drawing area. */
+@media (min-width:761px) and (min-height:520px) {
+  .lab-canvas-wrap::after {
+    content: "";
+    display: block;
+    height: max(0px, calc(var(--panel-height, 0px) + var(--lab-top) - var(--head-height, 0px) - 100dvh));
+  }
+}
+
+@container (min-width:650px) {
+  .lab-readouts:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0,1fr)); }
+}
+@container (min-width:820px) {
+  .lab-readouts:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0,1fr)); }
+}
+@media (min-width:1024px) {
+  .lab-comparison {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 14px;
+  }
+  .lab-comparison > p { margin: 0; }
+  .lab-comparison > div, .lab-comparison > details { grid-column: 1 / -1; }
+  .lab-comparison > div:empty { display: none; }
+  .lab-comparison > div:not(:empty) { margin-top: 4px; }
 }

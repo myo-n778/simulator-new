@@ -53,10 +53,19 @@ body {
 .air h2 {
   font-size: 18px;
 }
+.air .stage-rail {
+  /* End the sticky area at the bottom of the controls, before the explanation. */
+  align-self: stretch;
+  min-width: 0;
+}
 .air .stage {
-  position: sticky;
-  top: 8px;
   overflow: hidden;
+}
+@media (min-width: 991px) and (min-height: 741px) {
+  .air .stage {
+    position: sticky;
+    top: 68px;
+  }
 }
 .air .panel {
   display: grid;
@@ -184,7 +193,7 @@ body {
 .air input[type="range"] {
   width: 100%;
   min-width: 0;
-  height: 23px;
+  height: 40px;
   margin: 0;
   accent-color: #31a7ec;
 }
@@ -195,7 +204,7 @@ body {
   min-width: 3.4em;
 }
 .air .phase {
-  padding: 3px 16px;
+  padding: 0 16px;
   white-space: nowrap;
 }
 .air .phase output {
@@ -290,7 +299,13 @@ body {
   margin: 9px 0;
 }
 .air .check {
-  min-height: 30px;
+  min-height: 38px;
+}
+.air summary {
+  line-height: 40px;
+}
+.air :is(input, button, summary) {
+  scroll-margin-block: 78px 12px;
 }
 .air .explain {
   grid-column: 1/-1;
@@ -326,9 +341,6 @@ body.remake-ui .air .legend span {
     grid-template-columns: 1fr;
     gap: 12px;
   }
-  .air .stage {
-    position: static;
-  }
   .air .panel {
     grid-template-columns: 1fr 1fr;
   }
@@ -341,11 +353,6 @@ body.remake-ui .air .legend span {
   }
   .air #scene {
     height: 420px;
-  }
-}
-@media (max-height: 740px) {
-  .air .stage {
-    position: static;
   }
 }
 @media (max-width: 630px) {

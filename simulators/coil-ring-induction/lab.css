@@ -4,3 +4,11 @@ aside{padding:3px 12px 10px}aside section,aside details{padding:9px 0;border-bot
 @media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr) minmax(230px,32%)}main{width:99%}.toolbar{gap:4px}.toolbar,.legend,.transport,.state,.chart{padding:6px}.toolbar button{font-size:.8rem;padding:5px 7px}aside{padding-inline:8px}}
 @media(max-width:650px){.layout{display:flex;flex-direction:column}.visual,aside{width:100%}#world{height:310px}#meters{grid-template-columns:repeat(3,1fr)}.transport output{margin-left:0}.toolbar{flex-wrap:wrap}.transport label{font-size:.8rem}main{width:96%}}
 main.expanded{position:fixed;inset:0;z-index:9;overflow:auto;margin:0;width:100%;background:var(--bg);padding:8px}
+
+@media (min-width:761px) {
+  input[type=range] { min-height:36px; margin:0; }
+  aside label:not(.check), .check, #meters span, .chart>div span, .notes p { font-size:14px; }
+  .check { min-height:32px; }
+  #meters b { font-size:17px; overflow-wrap:anywhere; }
+  .transport button, aside button, aside select, aside summary { min-height:38px; }
+}

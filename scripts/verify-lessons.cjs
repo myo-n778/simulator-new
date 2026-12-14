@@ -38,6 +38,47 @@ const choices = {
   "reverse-belt": "start-rank",
 };
 const wait = (p, n = 90) => p.waitForTimeout(n);
+async function checkLabScroll(p) {
+  const viewport = p.viewportSize();
+  await p.setViewportSize({ width: 1280, height: 720 });
+  await p.evaluate(() => window.scrollTo(0, 250));
+  await wait(p);
+  const result = await p.evaluate(() => {
+    const drawing = document.querySelector(".lab-canvas").getBoundingClientRect();
+    const readings = document.querySelector(".lab-readouts").getBoundingClientRect();
+    const target = document.querySelector(".lab-comparison > button");
+    const zoom = document.querySelector("[data-zoom-label]");
+    const field = document.querySelector(".lab-controls :is(input,select)");
+    const browserZoom = !zoom || ["metaKey", "ctrlKey"].every((modifier) =>
+      ["+", "-", "0"].every((key) => {
+        const event = new KeyboardEvent("keydown", { key, [modifier]: true, bubbles: true, cancelable: true });
+        return field.dispatchEvent(event) && zoom.textContent === "100%";
+      }),
+    );
+    const hit = (el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    };
+    return {
+      scroll: scrollY,
+      drawingHeight: drawing.height,
+      gap: readings.top - drawing.bottom,
+      readable: [...document.querySelectorAll(".lab-readout")].every(hit),
+      comparison: target ? hit(target) : null,
+      browserZoom,
+      controlHeight: Math.min(...[...document.querySelectorAll(".lab-panel :is(input[type=range],select,button)")]
+        .map((n) => n.getBoundingClientRect().height).filter(Boolean)),
+    };
+  });
+  assert(result.scroll > 0 && result.drawingHeight >= 390, "missing full-size diagram");
+  assert(result.gap >= 0 && result.readable && result.comparison !== false, "diagram covers results or comparison");
+  assert(result.controlHeight >= 42, "small desktop controls");
+  assert(result.browserZoom, "diagram intercepted browser zoom");
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.setViewportSize(viewport);
+  await wait(p);
+  return result;
+}
 async function clickIf(p, sel) {
   const b = p.locator(sel).first();
   if ((await b.isVisible()) && (await b.isEnabled())) {
@@ -211,6 +252,16 @@ async function check(v, context) {
     assert(!tiny.length, "unusable range " + tiny.join());
     if (!archive) {
       await p.locator(".lesson-menu").waitFor({ state: "attached", timeout: 6000 });
+      const thicknesses = await p.locator("input[type=range]:visible").evaluateAll((items) =>
+        items.map((el) => {
+          const bounds = el.getBoundingClientRect();
+          return Math.min(bounds.width, bounds.height);
+        }),
+      );
+      if (thicknesses.length) {
+        s.shortestRange = Math.min(...thicknesses);
+        assert(s.shortestRange >= 35.5, "short desktop slider " + s.shortestRange);
+      }
       s.nav = await p.evaluate(() => ({
         recent: JSON.parse(localStorage.getItem("physics.recent") || "[]").includes(
           document.documentElement.dataset.sim ||
@@ -230,6 +281,7 @@ async function check(v, context) {
       assert.equal(s.nav.version, three || coil ? "3d" : v.key.endsWith("-re") ? "re" : "original", "version");
     }
     s.lab = !!(await p.locator(".physics-lab").count());
+    if (s.lab) s.labScroll = await checkLabScroll(p);
     const metric = () =>
       p
         .locator(".lab-readouts,#metrics,#meters")
@@ -257,6 +309,12 @@ async function check(v, context) {
     s.before = await acquire();
     assert(s.before, "blank before change");
     if (v.id === "dice-roll") {
+      assert.equal(await p.locator("#viewScale").textContent(), "100%");
+      await p.locator("#zoomIn").click();
+      assert.equal(await p.locator("#viewScale").textContent(), "105%");
+      await p.locator("#zoomOut").click();
+      await p.locator("#fitView").click();
+      assert.equal(await p.locator("#viewScale").textContent(), "100%");
       await p.locator("#rollOnce").click();
       s.action = "rollOnce";
     } else if (v.id === "function-graph") {
@@ -334,6 +392,8 @@ async function check(v, context) {
         const pair = await p.locator(".lab-compare-pair canvas").evaluateAll((cs) => cs.map((c) => c.toDataURL()));
         s.match = pair[0] === pair[1] && pair[0].length > 800;
         assert(s.match, "saved condition should match current diagram");
+        await p.locator(".lab-comparison summary").click();
+        assert(!(await p.locator(".lab-comparison details").evaluate((e) => e.open)), "comparison did not close");
       }
       await p.locator("[data-action=reset]").click();
       await wait(p, 45);
@@ -388,6 +448,13 @@ async function check(v, context) {
     if (s.badNumbers) errors.push("bad output");
     await p.setViewportSize({ width: 1024, height: 768 });
     await wait(p, 110);
+    if (v.id === "function-graph") {
+      await p.waitForFunction(() => {
+        const plot = document.querySelector("#plot");
+        const svg = plot.querySelector("svg.main-svg");
+        return svg && Math.abs(plot.clientWidth - svg.getBoundingClientRect().width) <= 2;
+      }, undefined, { timeout: 3000 });
+    }
     s.landscapeWidth = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     await p.setViewportSize({ width: 820, height: 1110 });
     await wait(p, 110);

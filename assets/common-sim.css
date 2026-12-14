@@ -483,3 +483,26 @@ html[data-sim] #rtVals {
     justify-content: flex-end;
   }
 }
+
+/* Room to grab the slider even in a short desktop browser window. */
+@media (min-width: 761px) {
+  html[data-sim] input[type="range"]:where(:not(.physics-lab *, .air *)) {
+    min-height: 36px;
+    vertical-align: middle;
+    scroll-margin-block: 80px 12px;
+  }
+  /* This zoom slider runs vertically. */
+  html[data-sim="gas-molecule"] #zoomSlider { min-width: 36px; }
+}
+
+/* A previous Plotly width must not hold open the grid during a resize. */
+html[data-sim="function-graph"] .wrap > * { min-width: 0; }
+html[data-sim="function-graph"] #plot { overflow: clip; }
+
+/* The common menu already occupies the top of the window. */
+html[data-sim="planet-retrograde"] body > header { position: static; }
+html[data-sim="planet-retrograde"] .controls { top: 68px; }
+html[data-sim="planet-retrograde"] .controls:has(details[open]) { position: static; }
+@media (max-height: 740px) {
+  html[data-sim="planet-retrograde"] .controls { position: static; }
+}

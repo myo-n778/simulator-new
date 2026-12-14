@@ -96,6 +96,19 @@ const main = async () => {
       }
       assert.equal(await read("frequencyReadout"), "100.0 Hz");
       assert(await el("#radius").isDisabled());
+      await page.setViewportSize({ width: 1024, height: 768 });
+      for (const expanded of [false, true]) {
+        if (expanded) await el(".extras summary").click();
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await page.waitForTimeout(90);
+        const gap = await page.evaluate(() =>
+          document.querySelector(".explain").getBoundingClientRect().top -
+          document.querySelector(".stage").getBoundingClientRect().bottom,
+        );
+        assert(gap >= 0, "observation area covers explanation");
+      }
+      await el(".extras summary").click();
+      await page.evaluate(() => window.scrollTo(0, 0));
       const positions = [];
       for (const [width, height] of [
         [1300, 860],

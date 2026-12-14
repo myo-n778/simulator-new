@@ -1273,9 +1273,9 @@
         <section class="lab-stage" aria-labelledby="stage-title">
           <div class="lab-stage-head"><h2 id="stage-title">現象の可視化</h2><div class="lab-stage-note"></div></div>
           <div class="lab-canvas-wrap"><canvas class="lab-canvas" role="img"></canvas></div>
-          <div class="lab-readouts" aria-label="計算結果"></div>
         </section>
       </div>
+      <section class="lab-results" aria-label="計算結果"><div class="lab-readouts"></div></section>
       <section class="lab-explanation">
         <h2>考え方と式</h2>
         <div class="lab-formula"></div>
@@ -1390,6 +1390,8 @@
       requestAnimationFrame(animate);
     }
 
+    window.PhysicsSimShell.observeLab?.(root);
+    new ResizeObserver(render).observe(canvas);
     reset();
     requestAnimationFrame(animate);
   }

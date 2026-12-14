@@ -1049,9 +1049,9 @@
         <section class="lab-stage" aria-labelledby="stage-title">
           <div class="lab-stage-head"><div><h2 id="stage-title">現象の可視化</h2><div class="lab-stage-note"></div></div><div class="lab-view-tools" aria-label="表示倍率"><button type="button" data-fit>自動</button><button type="button" data-zoom-out aria-label="縮小">−</button><output data-zoom-label>100%</output><button type="button" data-zoom-in aria-label="拡大">＋</button></div></div>
           <div class="lab-canvas-wrap"><canvas class="lab-canvas" role="img"></canvas></div>
-          <div class="lab-readouts" aria-label="計算結果"></div>
         </section>
       </div>
+      <section class="lab-results" aria-label="計算結果"><div class="lab-readouts"></div></section>
       <section class="lab-explanation"><h2>考え方と式</h2><div class="lab-formula"></div><p class="lab-focus"></p></section>`;
 
     root.querySelector("#lab-title").textContent = scenario.title;
@@ -1215,12 +1215,8 @@
     canvas.addEventListener("pointermove", event => { if (!view.dragging) return; view.panX += event.clientX - view.pointerX; view.panY += event.clientY - view.pointerY; view.pointerX = event.clientX; view.pointerY = event.clientY; render(); });
     const endDrag = () => { view.dragging = false; canvas.dataset.dragging = "false"; };
     canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
+    window.PhysicsSimShell.observeLab?.(root);
     new ResizeObserver(render).observe(canvas);
-    window.addEventListener("keydown", event => {
-      if (event.key === "+" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); setZoom(view.zoom + .25); }
-      if (event.key === "-" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); setZoom(view.zoom - .25); }
-      if (event.key === "0" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); setZoom(1, true); }
-    });
 
     function animate(now) {
       const delta = Math.min(.05, Math.max(0, (now - lastFrame) / 1000));

@@ -52,6 +52,19 @@
     document.body.prepend(header);
   }
 
+  function observeLab(root) {
+    const panel = root.querySelector(".lab-panel");
+    const head = root.querySelector(".lab-stage-head");
+    // The rail can grow when a label wraps or the experiment changes.
+    // Measure on resize only, never during scrolling or each animation frame.
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty("--panel-height", panel.offsetHeight + "px");
+      root.style.setProperty("--head-height", head.offsetHeight + "px");
+    });
+    observer.observe(panel);
+    observer.observe(head);
+  }
+
   function conditionComparison(root, scenario, state, redraw) {
     const section = document.createElement("section");
     section.className = "lab-comparison";
@@ -131,5 +144,5 @@
     };
   }
 
-  window.PhysicsSimShell = { create: createShell, conditionComparison };
+  window.PhysicsSimShell = { create: createShell, conditionComparison, observeLab };
 })();
