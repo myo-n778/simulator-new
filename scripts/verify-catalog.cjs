@@ -78,6 +78,9 @@ async function verify() {
       ["すいりゅう", "ohm-water"],
       ["ポンプ 並列", "ohm-water"],
       ["混合回路", "ohm-water"],
+      ["電流計 豆電球", "meter-lab"],
+      ["でんあつけい", "meter-lab"],
+      ["ショート 配線", "meter-lab"],
       ["バネ", "spring-horizontal"],
     ]) {
       await filter(query);

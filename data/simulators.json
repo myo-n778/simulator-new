@@ -622,6 +622,19 @@
     "lastReviewed": "2026-08-24"
   },
   {
+    "id": "meter-lab",
+    "title": "電流計と電圧計のつなぎ方",
+    "category": "電磁気",
+    "route": "./simulators/meter-lab/",
+    "originalSource": "meter-lab-2026-12-16",
+    "alternateSources": [],
+    "status": "初版作成",
+    "dependencies": [],
+    "physicsModel": "電流・電圧の測定、豆電球の直列・並列、極性、測定範囲、短絡",
+    "purpose": "指定の豆電球を測るために、計器を置いて導線をつなぐ。針の振れ方と回路を見比べる。",
+    "lastReviewed": "2026-12-16"
+  },
+  {
     "id": "ohm-water",
     "title": "オームの法則と水流",
     "category": "電磁気",

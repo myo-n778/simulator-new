@@ -870,6 +870,22 @@
           label(sign, x, 74, ink, 22);
         }
         break;
+      case "meter-lab": {
+        path([35, 65, 35, 30, 256, 30, 256, 125, 35, 125, 35, 83], ink, 3);
+        line(18,65,52,65,ink,3);
+        line(26,83,44,83,ink,6);
+        label("+",19,51,red,16);
+        oval(110,30,21,21,green,2.6,"#dbf9ef");
+        label("A",110,30,ink,23);
+        path([155,30,155,90,256,90],blue,3);
+        for(const x of [155,256]) ball(x,30,4,ink);
+        oval(204,90,22,22,blue,2.6,"#deebff");
+        label("V",204,90,ink,22);
+        oval(204,30,18,18,orange,2.5,"#ffe898");
+        line(192,18,216,42,ink,2.2);
+        line(192,42,216,18,ink,2.2);
+        break;
+      }
       case "ohm-water": {
         const loop = [36, 122, 36, 29, 134, 29, 134, 122, 36, 122];
         path(loop, blue, 10);

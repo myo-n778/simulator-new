@@ -90,6 +90,8 @@ async function clickIf(p, sel) {
 }
 async function snapshot(p, which) {
   // Sample geometry and illumination, excluding moving dashes and rotor phase.
+  if (which === "meter-lab")
+    return p.locator("#board [data-wire] .under").evaluateAll(paths => paths.map(e => e.getAttribute("d")).join("/"));
   if (which === "ohm-water") {
     return p.evaluate(() => {
       const supply = document.querySelector("#water .feed");
@@ -317,7 +319,11 @@ async function check(v, context) {
     }
     s.before = await acquire();
     assert(s.before, "blank before change");
-    if (v.id === "dice-roll") {
+    if (v.id === "meter-lab") {
+      await p.locator("#parallel").click();
+      assert.equal(await p.locator("#board [data-wire]").count(),6);
+      s.action = "single to parallel";
+    } else if (v.id === "dice-roll") {
       assert.equal(await p.locator("#viewScale").textContent(), "100%");
       await p.locator("#zoomIn").click();
       assert.equal(await p.locator("#viewScale").textContent(), "105%");

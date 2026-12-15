@@ -1,0 +1,658 @@
+(() => {
+  "use strict";
+  const M=window.MeterModel, D=window.MeterDraw;
+  const $=id=>document.getElementById(id);
+  const board=$("board"), reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+  const query=new URLSearchParams(location.search);
+  const layouts=Object.keys(M.circuits), tasks=[];
+  for (const name of layouts) for(const id of M.circuits[name].bulbs)
+    for(const meter of ["M","V"]) tasks.push({name,id,meter});
+  const sessions={}, passed=new Set();
+  let active, taskName="single", start="", selected="", result=null, code="", instruction=null;
+  let angles={}, gesture=null, hints=0, faultTimer=0, stagedUpdate=0;
+  const data=()=>active.board;
+  const onTask=()=>data().name!=="free";
+  const part=id=>data().parts.find(p=>p.id===id);
+  const meterName=id=>id==="M"?"電流計":"電圧計";
+  const label=id=>({P:"電池",M:"電流計",V:"電圧計",J:"分岐点 1",K:"分岐点 2"})[id]||"豆電球 "+id;
+  const matter=id=>id==="M"?"電流":"電圧";
+  const key=()=>data().name+active.target+active.goal;
+  const live=()=>!!result && !result.fault;
+  const snapshot=()=>JSON.stringify({board:data()});
+  function remember(before=snapshot()) {
+    active.past.push(before);
+    if(active.past.length>75) active.past.shift();
+    active.future=[];
+  }
+  function disconnect() {
+    clearTimeout(faultTimer);
+    if($("alert").open) $("alert").close();
+    $("burst").hidden=true;
+    result=null; code=""; instruction=null; start=""; selected=""; hints=0;
+  }
+  function restore(from,to) {
+    if(!active[from].length) return;
+    disconnect();
+    active[to].push(snapshot());
+    Object.assign(active,JSON.parse(active[from].pop()));
+    render();
+  }
+  function choose(name,target,goal) {
+    disconnect();
+    if(name!=="free") taskName=name;
+    if(!sessions[name]) sessions[name]={
+      board:M.preset(name), target:M.circuits[name].bulbs[0]||"", goal:"M",
+      past:[], future:[]
+    };
+    active=sessions[name];
+    if(target && M.circuits[name].bulbs.includes(target)) active.target=target;
+    if(goal) active.goal=goal;
+    angles={}; render();
+  }
+  function reset(keepValues=false) {
+    remember(); disconnect();
+    const b=M.preset(data().name);
+    if(keepValues) for(const p of b.parts) if(part(p.id)) p.value=part(p.id).value;
+    active.board=b;
+    render();
+  }
+  function next() {
+    const index=tasks.findIndex(t=>t.name===data().name && t.id===active.target && t.meter===active.goal);
+    const order=tasks.slice(index+1).concat(tasks.slice(0,index+1));
+    const t=order.find(t=>!passed.has(t.name+t.id+t.meter))||order[0];
+    choose(t.name,t.id,t.meter);
+    reset(true);
+  }
+  function options(id,value) {
+    const select=document.createElement("select");
+    for(const v of M.values[M.types[id]]) select.add(new Option(D.fmt(id,v),v,false,v===value));
+    return select;
+  }
+  function updateValue(id,value) {
+    const kind=M.types[id];
+    if(!M.values[kind]?.includes(value)) return;
+    remember(); disconnect();
+    if(part(id)) part(id).value=value;
+    render();
+    $("value"+id)?.focus({preventScroll:true});
+  }
+  function nextId(kind) {
+    return Object.keys(M.types).find(k=>M.types[k]===kind&&!part(k));
+  }
+  function panel() {
+    const task=onTask(), name=data().name;
+    const pressed=(el,b)=>el.setAttribute("aria-pressed",String(b));
+    const text=task?"豆電球 "+active.target+(active.goal==="M"?" を流れる電流":" の両端の電圧")+"を測ろう":"自由に回路を組んでみよう";
+    $("question").textContent=text;
+    $("lesson").hidden=!task; $("build").hidden=task;
+    $("progress").textContent=passed.size+" / "+tasks.length+" 課題クリア";
+    pressed($("task"),task);
+    for(const k of layouts) pressed($(k),k===name);
+    pressed($("current"),active.goal==="M");
+    pressed($("voltage"),active.goal==="V");
+    const target=$("target");
+    if(target.dataset.name!==name) {
+      target.dataset.name=name;
+      target.replaceChildren();
+      for(const id of M.circuits[name].bulbs) {
+        const el=document.createElement("button");
+        el.textContent=id; el.id="target"+id;
+        el.addEventListener("click",()=>choose(name,id));
+        target.append(el);
+      }
+    }
+    for(const id of M.circuits[name].bulbs) pressed($("target"+id),id===active.target);
+    for(const btn of document.querySelectorAll("#build [data-pick]")) btn.disabled=!nextId(btn.dataset.pick);
+    for(const id of ["M","V"]) {
+      const placed=!!part(id), el=$("add"+id);
+      el.closest(".kit").classList.toggle("placed",placed);
+      $("mark"+id).textContent=placed?"✓":"＋";
+      el.setAttribute("aria-label",meterName(id)+(placed?"を選ぶ":"を置く"));
+      el.title=placed?"押して計器を選択・取り外し":"押すか、配線台までドラッグ";
+      const socket=M.socket(data(),id);
+      for(const btn of $("range"+id).children) {
+        btn.disabled=!placed;
+        const pin=btn.dataset.jack;
+        pressed(btn,start===pin);
+        btn.dataset.used=String(placed && data().wires.some(w=>w.includes(pin)));
+        btn.title=D.name(pin)+(placed ? socket && M.negative(pin) && pin!==socket ? " に差し替える":" を選ぶ":"（先に計器を置く）");
+      }
+      const m=result?.meters[id], max=M.range(data(),id);
+      $("read"+id).textContent=m?.reading!=null && m.connected ?
+        D.amount(id,m.reading,max) : "— "+D.unit(id,max);
+    }
+    const values=$("values");
+    values.replaceChildren();
+    for(const p of data().parts.filter(p=>p.kind==="lamp"||p.kind==="battery")) {
+      const el=document.createElement("label"),sel=options(p.id,p.value);
+      el.append(label(p.id),sel); sel.id="value"+p.id;
+      sel.setAttribute("aria-label",label(p.id)+(p.id==="P"?"の電圧":"の抵抗"));
+      sel.onchange=()=>updateValue(p.id,Number(sel.value));
+      values.append(el);
+    }
+    $("undo").disabled=!active.past.length;
+    $("redo").disabled=!active.future.length;
+    $("reset").setAttribute("aria-label",task?"最初の配線に戻す":"すべての部品を外す");
+    $("reset").title=$("reset").getAttribute("aria-label");
+    $("lab").dataset.on=live();
+    $("lab").dataset.trip=!!result?.fault;
+    $("stateText").textContent=result?.fault?"自動遮断":live()?"通電中":"配線中";
+    $("power").setAttribute("aria-checked",String(live()));
+    $("power").querySelector("span").textContent=live()?"スイッチを切る":"スイッチを入れる";
+    $("remove").hidden=!selected;
+    if(selected) $("remove").textContent=label(selected)+"を外す";
+    $("empty").hidden=!!data().parts.length;
+    if($("leads").open) list();
+  }
+
+  function redraw() {
+    const view={result,selected,start,target:active.target,motion:$("motion").checked};
+    board.innerHTML=D.scene(data(),view,angles);
+    const last=angles;
+    angles={};
+    for (const p of data().parts.filter(D.meter)) {
+      const dial=board.querySelector('[data-part="'+p.id+'"] .needle');
+      const ratio=(result?.meters[p.id]?.reading||0)/M.range(data(),p.id);
+      angles[p.id]=ratio;
+      if(!reduced.matches && Math.abs(ratio-(last[p.id]||0))>1e-7 && dial.animate) {
+        dial.animate([{transform:"rotate("+dial.dataset.start+"deg)"},{transform:dial.style.transform}],
+          {duration:result?.fault?270:560,easing:"cubic-bezier(.24,.83,.25,1.09)"});
+      }
+    }
+  }
+  function render() {
+    redraw(); panel(); guide();
+  }
+  function describe(t,more="",tone="") {
+    $("feedback").textContent=t; $("detail").textContent=more;
+    $("guide").dataset.tone=tone;
+    $("badge").textContent=tone==="good"?"✓":tone==="bad"?"!":"i";
+  }
+  function missing(id) {
+    return [id+"L",M.socket(data(),id)].filter(pin=>!pin||!data().wires.some(w=>w.includes(pin)));
+  }
+  function guide() {
+    $("cancel").hidden=!start;
+    $("next").hidden=code!=="ok";
+    $("hint").hidden=!onTask() || !!start || code==="ok";
+    $("hint").textContent=hints?"もう一歩":"ヒント";
+    if(start) return describe(D.name(start)+" を選択中","つなぐ先の丸い端子を押してください。");
+    if(instruction) return describe(...instruction);
+    if(code) return feedback();
+    if(!onTask()) return describe("電池と豆電球を置いて、端子どうしをつなごう。","導線を押すと外れます。部品を選ぶと取り外せます。");
+    if(!part("V")&&!part("M")) return describe("まず、使う計器を選ぼう。","計器を押して配線台に置きます。導線は押すと外れます。");
+    if(!part(active.goal) || missing(active.goal).length)
+      return describe("つなぎたい端子を順に2つ押そう。","導線を外すときは線を押します。端子からのドラッグでもつなげます。");
+    describe("スイッチを入れて、針の振れ方を見よう。","＋・−の向きと、計器の最大目盛を確かめましょう。");
+  }
+  function feedback() {
+    const id=active.target, goal=active.goal, lamp=label(id), meter=meterName(goal);
+    const bad=(t,d)=>describe(t,d,"bad"),good=(t,d)=>describe(t,d,"good");
+    if(result.fault) return bad($("alertTitle").textContent,$("advice").textContent);
+    const supply=D.amount("M",result.supply,.5);
+    switch(code) {
+      case "ok": {
+        const read=D.amount(goal,result.meters[goal].reading,M.range(data(),goal));
+        const extra=goal==="V" && data().name==="parallel" ?
+          "並列のAとBは両端が同じ2点につながるので、電圧も同じです。" :
+          goal==="M" && ["parallel","mixed"].includes(data().name) ?
+          "枝の電流を測れました。分岐する前の電流は "+supply+" です。" :
+          goal==="M"?"電流計を直列につなぐと、豆電球と同じ電流が流れます。":
+          "電圧計を並列につなぐと、豆電球の両端の電位差が分かります。";
+        return good("正解！ "+lamp+" の"+matter(goal)+"は "+read,extra);
+      }
+      case "noBattery":return bad("電池がありません。","部品箱から電池を置きましょう。");
+      case "pick":return bad("まだ"+lamp+"の"+matter(goal)+"を測れていません。","どの計器を使えばよいか、部品箱から選びましょう。");
+      case "connect":return bad(meter+"の導線が足りません。",meter+"の＋端子と−端子をどちらもつなぎましょう。");
+      case "floating":return bad(meter+"が電池につながっていません。","端子から電池までの道筋をたどりましょう。");
+      case "partial":return bad("回路につながっていない計器があります。","＋と−の両方に導線をつなぐか、使わない計器を取り外しましょう。");
+      case "bridgeA":return bad("電流計の両端が導線でつながっています。","電流計を通らずに進める導線を外しましょう。");
+      case "bridgeV":return bad("電圧計の両端が同じ電位です。","同じ導線上の2点では電圧は 0 V。豆電球の両側を探しましょう。");
+      case "seriesV":return bad("電圧計が電流の通り道に入っています。","もとの導線を戻し、電圧計は豆電球の両端につなぎましょう。");
+      case "open":return bad("回路が途切れています。","電池の＋から豆電球を通って−に戻る道を確かめましょう。");
+      case "changed":return bad("豆電球のつなぎ方が変わっています。","回路を最初の形に戻して、計器のつなぎ方だけを変えましょう。");
+      case "noAmps":return bad("電流計に電流が流れていません。","電流を測りたい道に電流計が入っているか確かめましょう。");
+      case "trunk":return bad("今測っているのは、回路全体の電流です。",lamp+"のある枝に電流計を移しましょう。");
+      case "branch":return bad("別の枝の電流を測っています。",lamp+"を通る電流の道をたどりましょう。");
+      case "ends":return bad("電圧計が測っている2点を確認しよう。",lamp+"の左右の端子と同じ2点につなぎましょう。");
+      case "sourceV":return good("電池の両端の電圧を測れました。","理想的な電圧計には電流が流れません。");
+      case "inactive":return describe("電流が流れていない部品があります。","使わない部品は外せます。全体の電流は "+supply+" です。");
+      case "live":return good("回路に電流が流れています。","電池から出る電流は "+supply+"。計器の位置や豆電球の抵抗を変えてみましょう。");
+    }
+  }
+
+  function hint() {
+    const id=active.target, a=active.goal==="M";
+    hints++;
+    if(hints===1) return describe(a?"電流計は、測りたい豆電球と直列に。":"電圧計は、測りたい豆電球と並列に。",
+      a?"その豆電球を通る電流が、必ず計器も通るようにします。":"豆電球の両端と電圧計の両端をそれぞれつなぎます。");
+    if(!part(active.goal)) return describe(meterName(active.goal)+"を配線台に置こう。","計器を押すと、空いている場所に置けます。");
+    const index=data().wires.findIndex(w=>w.includes(id+"L")&&!w.some(p=>p[0]==="M"||p[0]==="V"));
+    if(a && index>=0) {
+      board.querySelector('[data-wire="'+index+'"]').classList.add("hint");
+      return describe("例えば、金色で囲んだ導線を外してみよう。","空いた2点の間に電流計を入れ、電池の＋側を計器の＋につなぎます。");
+    }
+    for(const pin of [id+"L",id+"R",active.goal+"L",M.socket(data(),active.goal)||active.goal+"1"]) {
+      board.querySelector('[data-pin="'+pin+'"]')?.classList.add("hint");
+    }
+    describe(a?"外した導線の両端を、電流計の＋と−につなごう。":"豆電球 "+id+" の両端に電圧計をつなごう。",
+      "電池の＋側に計器の＋がくる向きにします。最大目盛が小さすぎないかも確認しましょう。");
+  }
+  function trip(f) {
+    const m=meterName(f.id);
+    let title="",why="",advice="";
+    if(f.type==="short"){
+      title="ショート！";
+      why=f.id==="M"?"豆電球を通らず、電流計だけを通って電池の＋と−がつながっています。":
+        "電池の＋と−が導線だけでつながっています。";
+      advice=f.id==="M"?"電流計は豆電球と直列に。先に導線を1本外して、そこに入れましょう。":
+        "オレンジ色の経路をたどり、電池の両端を直結している導線を外しましょう。";
+    } else if(f.type==="bypass"){
+      title="豆電球 "+f.id+" がショート！";
+      why="この豆電球の両端が、抵抗ゼロの道でつながっています。";
+      advice="オレンジ色の道を外しましょう。電圧を測るときは電圧計を使います。";
+    } else if(f.type==="jack"){
+      title="−端子が重複しています"; why=m+"の−端子は1つだけ使います。"; advice="余分な導線を外しましょう。";
+    } else if(f.type==="over"){
+      title="針が振り切れた！";
+      why=m+"の最大目盛 "+D.fmt(f.id,f.max)+" に対し、"+D.amount(f.id,Math.abs(f.value),f.max)+" です。";
+      advice=(f.value<0?"＋と−も逆です。端子を入れ替え、":"")+"より大きな値の−端子に差し替えましょう。";
+    } else {
+      title="針が逆向きです";
+      why=m+"の＋と−が逆につながっています。";
+      advice="電池の＋側が計器の＋になるように、2本の導線を入れ替えましょう。";
+    }
+    $("alertTitle").textContent=title;
+    $("reason").textContent=why; $("advice").textContent=advice;
+    $("warningIcon").innerHTML=f.type==="over"||f.type==="reverse"?
+      `<svg viewBox="0 0 100 70"><path d="M10 55a40 40 0 0 1 80 0" fill="none" stroke="#ffcc69" stroke-width="7" stroke-dasharray="4 4"/><g transform="rotate(${f.type==="over"?78:-78} 50 55)"><path d="M50 55V4" stroke="#ff6845" stroke-width="6"/></g><circle cx="50" cy="55" r="7" fill="white"/></svg>`:
+      '<svg viewBox="0 0 100 70"><path d="M55 1 23 41H45L39 69 78 26H54L65 1Z" fill="#ffce5c" stroke="#fff1b8" stroke-width="2"/></svg>';
+    $("burst").hidden=false;
+    faultTimer=setTimeout(()=>{
+      if(result?.fault===f) $("alert").showModal();
+    },reduced.matches?0:390);
+  }
+  function power() {
+    if(live()) { disconnect(); render(); return; }
+    if(result?.fault) return;
+    disconnect();
+    if(!part("P")){
+      instruction=["電池がありません。","部品箱から電池を置きましょう。","bad"];
+      render(); return;
+    }
+    result=M.solve(data());
+    code=M.assess(data(),result,active.target,active.goal);
+    if(code==="ok") passed.add(key());
+    if(result.fault) trip(result.fault);
+    render();
+  }
+  function clearAlert() {
+    if(!result?.fault) return;
+    const fault=result.fault;
+    const copy=[$("alertTitle").textContent,$("advice").textContent,"bad"];
+    disconnect(); instruction=copy; render();
+    for(const index of fault.route||[]) board.querySelector('[data-wire="'+index+'"]')?.classList.add("hot");
+  }
+  function replug(oldPin,id) {
+    remember(); disconnect();
+    data().wires=data().wires.map(pair=>pair.map(p=>p===oldPin?id:p));
+    instruction=[D.name(id)+" に差し替えました。","スイッチを入れて、針がどこまで振れるか確かめましょう。"];
+    render();
+  }
+  function pin(id) {
+    const socket=M.negative(id) && M.socket(data(),id[0]);
+    if(socket && id!==socket && (!start || start===socket)) return replug(socket,id);
+    if(!start || start===id) {
+      const clear=start===id;
+      disconnect(); start=clear?"":id;
+      render(); return;
+    }
+    if(!M.canWire(data(),start,id)){
+      const conflict=socket && socket!==id || (M.negative(start)&&M.negative(id)&&start[0]===id[0]);
+      const msg=conflict?"使う−端子は計器1台につき1つです。":"その2点は接続済みです。";
+      describe(msg,conflict?"いったん取り消して、使いたい−端子を押すと差し替えられます。":"他の端子を選ぶか、取り消してください。","bad");
+      if($("leads").open) $("listTitle").textContent=msg;
+      return;
+    }
+    remember();
+    data().wires.push([start,id]);
+    disconnect(); render();
+  }
+  function cut(index) {
+    if(!data().wires[index])return;
+    remember(); disconnect();
+    data().wires.splice(index,1);
+    instruction=["導線を1本外しました。","空いた端子と計器の端子を選ぶと、導線でつながります。"];
+    render();
+  }
+  function remove(id) {
+    if(!part(id) || (onTask()&&!D.meter(part(id)))) return;
+    remember(); disconnect();
+    data().parts=data().parts.filter(p=>p.id!==id);
+    data().wires=data().wires.filter(w=>w.every(pin=>pin[0]!==id));
+    render();
+  }
+  function list() {
+    const ports=$("portList"), leads=$("wireList");
+    ports.replaceChildren(); leads.replaceChildren();
+    for(const token of M.contacts(data().parts)) {
+      const button=document.createElement("button");
+      button.textContent=D.name(token);
+      button.setAttribute("aria-pressed",String(token===start));
+      button.onclick=()=>pin(token);
+      ports.append(button);
+    }
+    $("listTitle").textContent=!data().parts.length?"先に部品を置きましょう。":start?
+      D.name(start)+" からつなぐ先を選んでください。":"上の端子を2つ選ぶとつながります。";
+    data().wires.forEach(([a,b],i)=>{
+      const button=document.createElement("button"), strong=document.createElement("strong");
+      strong.textContent="外す"; button.append(D.name(a)+" ↔ "+D.name(b),strong);
+      button.onclick=()=>cut(i); leads.append(button);
+    });
+  }
+
+  // Clamp the whole component to the board. Nearest vacant slot is used
+  // only for a new part. Existing parts follow valid pointer positions.
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  function point(e) {
+    const pt=board.createSVGPoint();
+    pt.x=e.clientX; pt.y=e.clientY;
+    const {x,y}=pt.matrixTransform(board.getScreenCTM().inverse());
+    return [x,y];
+  }
+  function position(p,x,y) {
+    const [w,h]=D.bounds(p);
+    const left=p.kind==="junction"?h+25:h+10;
+    return [clamp(Math.round(x),w+12,888-w),clamp(Math.round(y),left,494-h)];
+  }
+  function fits(p,x,y) {
+    const [w,h]=D.bounds(p);
+    return !data().parts.some(other=>{
+      if(other.id===p.id) return false;
+      const [u,v]=D.bounds(other);
+      return Math.abs(x-other.x)<w+u+5 && Math.abs(y-other.y)<h+v+4;
+    });
+  }
+  function place(kind,where) {
+    const id=nextId(kind);
+    if(!id)return;
+    const p=M.part(id,0,0);
+    const initial={P:[450,418], A:[307,99], B:[593,99], C:[450,261], D:[700,263],
+      J:[252,267], K:[648,267], M:[119,119], V:[781,119]}[id];
+    const choices=where?[where]:id==="M"||id==="V"?
+      (data().name==="single"?[[id==="M"?190:710,217],initial]:[initial]):[initial];
+    const [sx,sy]=choices[0];
+    let pos=choices.map(q=>position(p,...q)).find(q=>fits(p,...q));
+    if(!pos){
+      let min=Infinity;
+      for(let i=0;i<=900;i+=16) for(let j=0;j<=510;j+=16) {
+        const [x,y]=position(p,i,j), cost=(x-sx)**2+(y-sy)**2;
+        if(cost<min&&fits(p,x,y)){pos=[x,y]; min=cost;}
+      }
+    }
+    if(!pos) return describe("部品を置ける場所がありません。","他の部品を少し動かしてください。","bad");
+    remember(); disconnect();
+    [p.x,p.y]=pos;
+    data().parts.push(p);
+    instruction=[label(p.id)+"を置きました。",D.meter(p)?"赤い＋端子と、黒い−端子3つのうち1つを使います。導線は押すと外れます。":"本体をドラッグして移動できます。丸い端子を順に押してつなぎましょう。"];
+    render();
+  }
+
+  function selectPart(id) {
+    const previous=selected;
+    interrupt();
+    disconnect();
+    selected=previous===id?"":id;
+    if(selected) instruction=[label(id)+"を選択中","本体を動かすか、「"+label(id)+"を外す」を押します。"];
+    render();
+  }
+  function clickItem(el) {
+    if(el.dataset.pin) pin(el.dataset.pin);
+    else if(el.dataset.wire!==undefined) cut(Number(el.dataset.wire));
+    else if(el.classList.contains("movable")) selectPart(el.dataset.part);
+  }
+  const pickSelector="[data-pin],[data-wire],.movable";
+  function gestureStart(e,item) {
+    if(gesture||e.button!==0||!e.isPrimary||result?.fault) return;
+    const {pin,part:id,pick,wire}=item.dataset;
+    const selectedPart=id?part(id):null, [x,y]=point(e);
+    const host=pick?item:board;
+    host.setPointerCapture(e.pointerId);
+    gesture={item,pin,id,pick,wire,host,token:e.pointerId,x:e.clientX,y:e.clientY,dragged:false,
+      before:snapshot(), offset:selectedPart?[selectedPart.x-x,selectedPart.y-y]:null};
+  }
+  function interrupt() {
+    if(!gesture)return;
+    const g=gesture;
+    gesture=null;
+    if(g.host.hasPointerCapture(g.token)) g.host.releasePointerCapture(g.token);
+    cancelAnimationFrame(stagedUpdate);
+    $("dragLabel")?.remove();
+    if(g.dragged && g.id) Object.assign(active,JSON.parse(g.before));
+    render();
+  }
+  function nearPin(e) {
+    const [x,y]=point(e);
+    let best=31, found="";
+    for(const token of M.contacts(data().parts)) {
+      const [a,b]=D.pinAt(part(token[0]),token[1]);
+      const dist=Math.hypot(x-a,y-b);
+      if(dist<best){best=dist; found=token;}
+    }
+    return found;
+  }
+  board.addEventListener("pointerdown",e=>{
+    const item=e.target.closest(pickSelector);
+    if(!item) {
+      if(start||selected){disconnect();render();}
+      return;
+    }
+    gestureStart(e,item);
+  });
+  function movePart(g,x,y) {
+    const p=part(g.id);
+    if(!p) return;
+    const [a,b]=position(p,x+g.offset[0],y+g.offset[1]);
+    if(fits(p,a,b)){p.x=a;p.y=b;}
+  }
+  document.addEventListener("pointermove",e=>{
+    const g=gesture;
+    if(!g||g.token!==e.pointerId) return;
+    if(!g.dragged) {
+      if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<6) return;
+      g.dragged=true;
+      if(g.pin || g.id) {
+        disconnect();
+        if(g.pin) start=g.pin;
+        render();
+      }
+    }
+    const [x,y]=point(e);
+    if(g.pin){
+      const [sx,sy]=D.pinAt(part(g.pin[0]),g.pin[1]);
+      $("ghost").setAttribute("d","M"+sx+" "+sy+"L"+x+" "+y);
+      const end=nearPin(e);
+      for(const q of board.querySelectorAll("[data-pin]")) q.classList.toggle("candidate",q.dataset.pin===end);
+    } else if(g.id) {
+      movePart(g,x,y);
+      cancelAnimationFrame(stagedUpdate);
+      stagedUpdate=requestAnimationFrame(redraw);
+    } else if(g.pick) {
+      const drag=$("dragLabel")||document.createElement("span");
+      drag.id="dragLabel";
+      drag.textContent=label(nextId(g.pick)||({amp:"M",volt:"V"})[g.pick]);
+      drag.style.left=e.clientX+"px"; drag.style.top=e.clientY+"px";
+      if(!drag.isConnected) document.body.append(drag);
+    }
+  });
+  document.addEventListener("pointercancel",e=>{ if(gesture?.token===e.pointerId) interrupt(); });
+  window.addEventListener("blur",interrupt);
+  let suppressClick="";
+  document.addEventListener("pointerup",e=>{
+    const g=gesture;
+    if(!g||g.token!==e.pointerId) return;
+    gesture=null;
+    cancelAnimationFrame(stagedUpdate);
+    $("dragLabel")?.remove();
+    if(!g.dragged) {
+      if(!g.pick) clickItem(g.item);
+      return;
+    }
+    const [x,y]=point(e);
+    if(g.pin){
+      const end=nearPin(e);
+      redraw();
+      if(end&&end!==g.pin) pin(end);
+      else { start=""; instruction=["導線はまだつながっていません。","丸い端子の上で指を離してください。"]; render(); }
+    } else if(g.id){
+      movePart(g,x,y);
+      if(g.before!==snapshot()) remember(g.before);
+      render();
+    } else if(g.pick) {
+      suppressClick=g.pick;
+      setTimeout(()=>{suppressClick="";},350);
+      const rect=$("viewport").getBoundingClientRect();
+      if(x<0||x>900||y<0||y>504||e.clientX<rect.left||e.clientX>rect.right||
+        e.clientY<rect.top||e.clientY>rect.bottom) return;
+      const existing={amp:"M",volt:"V"}[g.pick];
+      if(!part(existing)) place(g.pick,[x,y]);
+      else {
+        const p=part(existing), pos=position(p,x,y);
+        if(!fits(p,...pos)) return describe("別の部品と重なります。","空いている場所に動かしてください。");
+        remember(); disconnect(); [p.x,p.y]=pos; render();
+      }
+    }
+  });
+  board.addEventListener("click",e=>{
+    const item=e.target.closest(pickSelector);
+    if(e.detail===0 && item) clickItem(item);
+  });
+  board.addEventListener("keydown",e=>{
+    const item=e.target.closest(pickSelector);
+    if(!item) return;
+    const {pin,part:id}=item.dataset;
+    if(["Enter"," "].includes(e.key)) {
+      e.preventDefault(); clickItem(item);
+    } else if(id && ["Delete","Backspace"].includes(e.key)) {
+      e.preventDefault(); remove(id);
+    } else if(id && e.key.startsWith("Arrow")) {
+      e.preventDefault();
+      const [dx,dy]=({ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]})[e.key];
+      const p=part(id), step=e.shiftKey?30:10, q=position(p,p.x+dx*step,p.y+dy*step);
+      if(fits(p,...q)) {remember(); disconnect(); [p.x,p.y]=q;render();}
+    } else return;
+    const dest=pin?board.querySelector('[data-pin="'+pin+'"]'):id?board.querySelector('[data-part="'+id+'"]'):null;
+    (dest||$("viewport")).focus({preventScroll:true});
+  });
+
+  document.addEventListener("keydown",e=>{
+    if(document.querySelector("dialog[open]")) return;
+    if(e.key==="Escape"){
+      if(gesture){interrupt();return;}
+      if(start||selected){disconnect();render();}
+      else if(document.body.classList.contains("expand")) setFull(false);
+    }else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!e.target.closest("select,input")){
+      e.preventDefault(); $(e.shiftKey?"redo":"undo").click();
+    }
+  });
+  function setFull(b) {
+    document.body.classList.toggle("expand",b);
+    $("full").setAttribute("aria-pressed",String(b));
+    $("full").title=b?"全画面を終了":"全画面";
+    $("full").setAttribute("aria-label",$("full").title);
+  }
+  $("full").onclick=()=>{
+    const on=!document.body.classList.contains("expand");
+    setFull(on);
+    if(on) {
+      document.documentElement.requestFullscreen?.().catch(()=>{});
+      window.scrollTo(0,0);
+    } else if(document.fullscreenElement) document.exitFullscreen();
+  };
+  document.addEventListener("fullscreenchange",()=>setFull(!!document.fullscreenElement));
+  $("zoom").onclick=()=>{
+    const wrap=$("viewport"), large=wrap.classList.toggle("enlarged");
+    $("zoom").setAttribute("aria-pressed",String(large));
+    $("zoom").title=large?"配線台の全体を表示":"配線台を拡大";
+    $("zoom").setAttribute("aria-label",$("zoom").title);
+    wrap.scrollLeft=(wrap.scrollWidth-wrap.clientWidth)/2;
+    wrap.scrollTop=(wrap.scrollHeight-wrap.clientHeight)/2;
+  };
+  $("motion").checked=!reduced.matches;
+  $("motion").onchange=redraw;
+  function enlarge(id) {
+    const socket=M.socket(data(),id);
+    const max=M.range(data(),id), limit=D.fmt(id,max);
+    const gauge=result?.meters[id];
+    const reading=gauge?.connected ? gauge.reading : null;
+    const unit=D.amount(id,max/(id==="M"?50:30),max);
+    const layer=({"1":"外側","2":"中央","3":"内側"})[socket?.[1]];
+    $("showM").setAttribute("aria-pressed",String(id==="M"));
+    $("showV").setAttribute("aria-pressed",String(id==="V"));
+    $("scaleTitle").textContent=meterName(id)+"の目盛り";
+    $("bigDial").innerHTML=D.enlarged(id,socket,reading);
+    $("scaleCaption").textContent=socket?limit+" 端子　"+layer+"の目盛りを読みます。":
+      "使う−端子によって、読む目盛りが変わります。";
+    $("scaleNote").textContent=socket?"最小目盛は "+unit+" です。"+
+      (reading==null?"配線を確かめてスイッチを入れると針が動きます。":
+       "この回路の計算値は "+D.amount(id,reading,max)+" です。"+
+       (reading>0 && reading<max/(id==="M"?50:30)?" 針の振れは1目盛り未満です。":"")):
+      "外側から順に、"+M.values[M.types[id]].map(v=>D.fmt(id,v)).join("、")+" の端子用です。";
+    $("bigDial").setAttribute("aria-label",$("scaleCaption").textContent+$("scaleNote").textContent);
+  }
+  $("lens").onclick=()=>{
+    const preferred=selected==="M"||selected==="V"?selected:active.goal;
+    const other=preferred==="M"?"V":"M";
+    enlarge(part(preferred)||!part(other)?preferred:other);
+    $("scaleView").showModal();
+  };
+  $("showM").onclick=()=>enlarge("M");
+  $("showV").onclick=()=>enlarge("V");
+  $("how").onclick=()=>$("help").showModal();
+  $("wiring").onclick=()=>{list();$("leads").showModal();};
+  $("alert").addEventListener("close",clearAlert);
+  for(const el of document.querySelectorAll("[data-close]")) el.onclick=()=>el.closest("dialog").close();
+  $("power").onclick=power; $("hint").onclick=hint; $("next").onclick=next;
+  $("reset").onclick=()=>reset(); $("remove").onclick=()=>remove(selected);
+  $("undo").onclick=()=>restore("past","future");
+  $("redo").onclick=()=>restore("future","past");
+  $("cancel").onclick=()=>{disconnect();render();};
+  $("task").onclick=()=>choose(taskName);
+  $("current").onclick=()=>choose(taskName,null,"M");
+  $("voltage").onclick=()=>choose(taskName,null,"V");
+  for(const name of layouts) $(name).onclick=()=>choose(name,undefined,sessions[name]?.goal||active.goal);
+  for(const btn of document.querySelectorAll(".arrangements button,[data-pick]")) {
+    btn.insertAdjacentHTML("afterbegin",D.symbol(btn.id));
+    const kind=btn.dataset.pick;
+    if(!kind)continue;
+    btn.onpointerdown=e=>gestureStart(e,btn);
+    btn.onclick=e=>{
+      if(e.detail && suppressClick===kind){suppressClick="";return;}
+      const id={amp:"M",volt:"V"}[kind];
+      if(part(id)) selectPart(id);
+      else place(kind);
+    };
+  }
+  for(const id of ["M","V"]) {
+    const range=$("range"+id);
+    for(const side of M.sides(id)) {
+      const token=id+side, btn=document.createElement("button");
+      btn.dataset.jack=token;
+      btn.setAttribute("aria-label",D.name(token)+"を選択");
+      const mark=document.createElement("i");
+      mark.textContent=side==="L"?"＋":"−";
+      btn.append(mark, side==="L"?"共通":D.fmt(id,M.jackValue(token)).replace(" ",""));
+      btn.onclick=()=>pin(token);
+      range.append(btn);
+    }
+  }
+  for(let i=0;i<26;i++) {
+    const ray=document.createElement("i");
+    ray.style.setProperty("--angle",i*360/26+"deg");
+    ray.style.setProperty("--dist",130+(i%4)*42+"%");
+    $("burst").append(ray);
+  }
+  const layout=layouts.includes(query.get("circuit"))?query.get("circuit"):"single";
+  const target=["A","B","C"].includes(query.get("lamp"))?query.get("lamp"):"";
+  choose(layout,target,query.get("measure")==="voltage"?"V":"M");
+})();

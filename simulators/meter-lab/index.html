@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>電流計と電圧計のつなぎ方｜豆電球の配線実験</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23132e3d'/%3E%3Cpath d='M5 19a11 11 0 0 1 22 0M16 21l6-11' fill='none' stroke='%23ffd371' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../../assets/common-sim.css">
+  <link rel="stylesheet" href="lab.css">
+  <script defer src="model.js"></script>
+  <script defer src="draw.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<div class="sim-shell-header">
+  <div class="sim-shell-inner">
+    <a href="../../index.html" class="sim-shell-back">一覧へ</a>
+    <div class="sim-shell-title"><div class="sim-shell-heading">電流計と電圧計のつなぎ方</div></div>
+  </div>
+</div>
+<script>
+  // Keep the experiment usable as a standalone file, without fetching a local JSON catalog.
+  if (location.protocol !== "file:") {
+    const shell = document.createElement("script");
+    shell.src = "../../assets/sim-shell.js";
+    shell.async = false;
+    document.head.appendChild(shell);
+    document.querySelector(".sim-shell-back").href = "../../";
+  }
+</script>
+<main>
+  <header class="heading">
+    <div class="row modes" role="group" aria-label="モード">
+      <button id="task" aria-pressed="true">課題に挑戦</button>
+      <button id="free" aria-pressed="false">自由制作</button>
+    </div>
+    <h1 id="question">豆電球 A を流れる電流を測ろう</h1>
+    <button id="how" class="subtle"><span aria-hidden="true">?</span> 使い方</button>
+  </header>
+  <div class="workspace">
+    <section id="lab" aria-label="配線台">
+      <div class="toolbar row">
+        <div id="state"><i></i> <span id="stateText">配線中</span></div>
+        <button id="undo" title="元に戻す" aria-label="元に戻す"><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v2"/></svg><span>戻す</span></button>
+        <button id="redo" title="やり直す" aria-label="やり直す"><svg viewBox="0 0 24 24"><path d="m15 4 6 6-6 6M20 10H10a7 7 0 0 0-7 7v2"/></svg></button>
+        <button id="reset" title="最初の配線に戻す"><svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 10a8 8 0 1 1 1 7"/></svg><span>最初から</span></button>
+        <button id="wiring">配線一覧</button>
+        <button id="zoom" aria-pressed="false" aria-label="配線台を拡大" title="配線台を拡大"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5M7 10h6M10 7v6"/></svg></button>
+        <button id="full" aria-pressed="false" title="全画面" aria-label="全画面"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+      </div>
+      <div class="stage">
+        <div id="viewport" tabindex="0" aria-label="配線台。丸い端子を2つ選ぶと導線がつながります。">
+          <svg id="board" viewBox="0 0 900 504" role="group" aria-label="部品と導線"></svg>
+        </div>
+        <div id="empty" hidden>部品箱から電池や豆電球を置こう</div>
+        <button id="remove" hidden>取り外す</button>
+        <div id="burst" hidden aria-hidden="true"></div>
+      </div>
+      <div class="guide row" id="guide" role="status" aria-live="polite">
+        <span id="badge" aria-hidden="true">i</span>
+        <div class="message"><strong id="feedback"></strong><span id="detail"></span></div>
+        <button id="hint">ヒント</button>
+        <button id="next" hidden>次の課題 →</button>
+        <button id="cancel" hidden>取り消す</button>
+      </div>
+    </section>
+    <aside aria-label="回路と計器の設定">
+      <div id="lesson">
+        <div class="row sectionLabel"><h2>回路</h2><span id="progress"></span></div>
+        <div class="arrangements" role="group" aria-label="豆電球のつなぎ方">
+          <button id="single">1個</button>
+          <button id="series">直列</button>
+          <button id="parallel">並列</button>
+          <button id="mixed" title="A・Bを直列につなぎ、Cと並列にする">直並列</button>
+        </div>
+        <div class="choice row"><span>豆電球</span><div id="target" role="group" aria-label="測る豆電球"></div></div>
+        <div class="choice row"><span>測る量</span><div role="group" aria-label="測る量">
+          <button id="current">電流</button><button id="voltage">電圧</button>
+        </div></div>
+      </div>
+      <div id="build" hidden>
+        <h2>部品箱</h2>
+        <div class="components">
+          <button id="addP" data-pick="battery">電池</button>
+          <button id="addL" data-pick="lamp">豆電球</button>
+          <button id="addJ" data-pick="junction">分岐点</button>
+        </div>
+        <p>端子どうしをつなぐと導線ができます。部品は指やマウスで動かせます。</p>
+      </div>
+      <section id="gauges" aria-label="計器">
+        <div class="row sectionLabel"><h2>計器を置く</h2><button id="lens" title="3種類の目盛りを並べて見る">目盛りを拡大</button></div>
+        <div class="kits">
+          <div class="kit amp">
+            <button class="take" id="addM" data-pick="amp" aria-label="電流計を置く">
+              <b>電流計</b><span id="markM">＋</span>
+            </button>
+            <div class="jackRow" id="rangeM" role="group" aria-label="電流計の端子"></div>
+            <output id="readM" aria-label="電流計の読み">— mA</output>
+          </div>
+          <div class="kit volt">
+            <button class="take" id="addV" data-pick="volt" aria-label="電圧計を置く">
+              <b>電圧計</b><span id="markV">＋</span>
+            </button>
+            <div class="jackRow" id="rangeV" role="group" aria-label="電圧計の端子"></div>
+            <output id="readV" aria-label="電圧計の読み">— V</output>
+          </div>
+        </div>
+      </section>
+      <button id="power" role="switch" aria-checked="false">
+        <svg viewBox="0 0 24 24"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg><span>スイッチを入れる</span>
+      </button>
+    </aside>
+  </div>
+  <section class="settings" aria-label="実験条件">
+    <h2>実験条件</h2><div id="values" class="row"></div>
+    <label class="toggle"><input type="checkbox" id="motion" checked>電流の動きを表示</label>
+  </section>
+  <details class="notes">
+    <summary>この実験のしくみと計算の前提</summary>
+    <p>電流計は 5 A・500 mA・50 mA、電圧計は 300 V・15 V・3 V の−端子を使えます。教材では、使う端子に合わせて文字盤の目盛りを切り替えます。配線前は最大の範囲を表示します。</p>
+    <p>電池は電圧が一定の電源、豆電球は抵抗値が一定の抵抗として計算します。導線と電流計の抵抗は 0 Ω、電圧計の抵抗は無限大とします。電圧計には電流が流れません。</p>
+    <p>光の強さは電力 P = VI に応じた目安です。導線の光の動きは電流の向きと大小を示します。電子の移動速度とは異なります。電流の分かれ方が決まらない導線の輪には動きを付けません。</p>
+    <p>電源や点灯回路の一部をショートさせた場合、測定範囲を超えた場合、または計器の極性が逆の場合は、この教材のスイッチを自動で切ります。警告中は直前の状態を示します。</p>
+  </details>
+</main>
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">配線のしかた</h2>
+  <ol>
+    <li>課題の豆電球には、金色の印が付きます。使う計器を押して置きます。位置はドラッグで変えられます。</li>
+    <li><b>導線を外す</b>ときは線を押します。間違えたときは「戻す」で元に戻せます。</li>
+    <li><b>丸い端子を2つ</b>順に押すか、端子から端子までドラッグしてつなぎます。1つの端子に複数の導線をつなげられます。交差しただけの線はつながりません。</li>
+    <li>計器の赤い＋端子と、黒い−端子3つのうち1つを使います。黒い端子の表示が最大目盛です。つないだ−端子から別の−端子へドラッグすると差し替えられます。2つを順に押しても同じです。</li>
+    <li>「目盛りを拡大」で、3つの−端子のどの目盛りを読めばよいかを確認できます。</li>
+    <li>計器の＋と−、最大目盛を確かめ、「スイッチを入れる」を押します。配線を変えると自動で切れます。</li>
+  </ol>
+  <p>「配線一覧」からも端子を選んだり、導線を外したりできます。キーボードでは Tab で選び、Enter で決定、矢印キーで部品を動かします。</p>
+  <button data-close>実験に戻る</button>
+</dialog>
+<dialog id="scaleView" aria-labelledby="scaleTitle">
+  <h2 id="scaleTitle">計器の目盛り</h2>
+  <div class="row" role="group" aria-label="拡大する計器">
+    <button id="showM">電流計</button><button id="showV">電圧計</button>
+  </div>
+  <svg id="bigDial" viewBox="0 0 660 409" role="img"></svg>
+  <p id="scaleCaption"></p>
+  <p id="scaleNote"></p>
+  <button data-close>実験に戻る</button>
+</dialog>
+<dialog id="leads" aria-labelledby="leadTitle">
+  <h2 id="leadTitle">配線一覧</h2>
+  <div id="portList"></div><p id="listTitle"></p>
+  <div id="wireList"></div><button data-close>実験に戻る</button>
+</dialog>
+<dialog id="alert" role="alertdialog" aria-labelledby="alertTitle" aria-describedby="reason advice">
+  <div id="warningIcon" aria-hidden="true"></div>
+  <strong class="cut">スイッチを自動で切りました</strong>
+  <h2 id="alertTitle"></h2><p id="reason"></p><p id="advice"></p>
+  <button data-close>配線に戻る</button>
+</dialog>
+<noscript>実験にはJavaScriptが必要です。</noscript>
+</body>
+</html>

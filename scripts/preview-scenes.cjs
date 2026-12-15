@@ -1366,6 +1366,40 @@ window.createLessonScene = function (id, T) {
       }
       break;
     }
+    case "meter-lab": {
+      eye = [2.25, 2.8, 12];
+      // Two unconnected moving-pointer instruments flanking the sample lamp.
+      for (const side of [-1, 1]) {
+        const x = 1.84 * side, trim = side < 0 ? teal : purple;
+        box(x, 0, 0, 1.94, 2.05, .79, ink, .14);
+        box(x, .015, .4, 1.86, 1.94, .12, trim, .06);
+        box(x, .265, .48, 1.68, 1.18, .1, chalk, .06);
+        box(x, -.62, .48, 1.68, .48, .1, rubber);
+        const point = (a, r) => [x + r * sin(a), -.13 + r * cos(a), .55];
+        for (let j = -10; j <= 10; j++)
+          rod(point(.093*j, j%5===0?.63:.714), point(.093*j,.81), j%5===0?.026:.012, j>8?red:ink);
+        rod([x,-.13,.59], point(side===1?.57:-.39,.75),.027,red);
+        ball(x,-.13,.59,.085,iron);
+        for (const offset of [-.62,-.15,.23,.61]) {
+          const xx = x + offset;
+          rod([xx,-.6,.53],[xx,-.6,.72],.136,offset < -.5?red:rubber);
+          ring(xx,-.6,.72,.087,.022,silver,"z");
+          rod([xx,-.6,.72],[xx,-.6,.737],.067,ink);
+        }
+        const mark=x-side*.405;
+        for (const sign of [-1,1])
+          rod([mark,.042-side*.135,.565],[mark+sign*.123,.042+side*.135,.565],.023,ink);
+        if (side<0) rod([mark-.08,0,.566],[mark+.08,0,.566],.02,ink);
+      }
+      box(0,-.748,.28,1.38,.37,1.12,iron,.09);
+      for(const sign of [-1,1]) rod([.54*sign,-.56,.58],[.54*sign,-.36,.58],.098,copper);
+      rod([0,-.57,.29],[0,-.4,.29],.41,rubber);
+      for(let j=0;j<4;j++) ring(0,-.39+.068*j,.29,.267,.052,gold);
+      ball(0,.355,.29,.58,glass("#edaa26",.35));
+      for (const sign of [-1,1]) rod([sign*.12,-.16,.29],[sign*.25,.38,.29],.027,iron);
+      tube(curve(t=>[-.245+.49*t,.38+.058*sin(t*7*PI),.29+.018*cos(t*7*PI)]),.035,shine(orange));
+      break;
+    }
     case "ohm-water": {
       eye = [2.2, 2.35, 11];
       // Paired hydraulic and electrical loops as in the simulator.
