@@ -8,11 +8,19 @@
 
 ## 教材を探す
 
-一覧には104教材があります。分野やキーワードで絞り込み、カードの教材名から開けます。キーボードでは `/` で検索欄に移動し、Enter キーで先頭の教材を開きます。スペースで区切った語をすべて含む教材を検索します。
+一覧には105教材があります。分野やキーワードで絞り込み、カードの教材名から開けます。キーボードでは `/` で検索欄に移動し、Enter キーで先頭の教材を開きます。スペースで区切った語をすべて含む教材を検索します。
 
 「元版」「リメイク版」「3D版」の各リンクで版を選べます。一覧の「3D版のみ」は8教材を表示します。授業中は「教材を選ぶ」から別の教材に移ったり、開いている教材のURLをコピーしたりできます。「一覧へ」で元の検索結果に戻れます。
 
 お気に入りと最近見た20件はサイト別・ブラウザー別に保存されます。履歴は「最近見た」から消せます。別の端末や公開先との同期はありません。
+
+## オームの法則と水流
+
+[通常の条件で開く](./simulators/ohm-water/)　／　[混合回路で開く](./simulators/ohm-water/?mode=mixed)
+
+電池と豆電球をそれぞれ1～3個にし、直列と並列を試せます。水位差は電圧、流量は電流、水車の回転と明るさは豆電球1個の電力に対応します。「混合」では、AとBが直列の枝とCだけの枝を並列につなぎます。抵抗が等しいとき、Cに流れる電流はAの2倍、電力は4倍です。
+
+「一時停止」は動きだけを止めます。「スイッチ」を切ると電流が止まります。「今の条件と比べる」を押してから接続や抵抗を変えると、基準と変更後の値を比較できます。
 
 ## 構成と追加方法
 
@@ -20,7 +28,7 @@
 - `assets/catalog-data.js` は検索語、版、履歴、教材間の移動を扱います。`assets/index.js` は一覧を、`assets/previews.js` は教材の線図を描きます。
 - 元版とリメイク版には `assets/sim-shell.js` の共通ヘッダーを使います。条件だけで決まる現象には再生操作を付けません。
 - 共通の3D表示は `3d/topics.js` と `3d/scenes.js` に登録します。円形コイルと金属リングの専用画面は `simulators/coil-ring-induction/` にあります。
-- 141通りの入口と、従来のURLで開ける保管版4画面を検査します。教材数に版の違いは含めません。
+- 142通りの入口と、従来のURLで開ける保管版4画面を検査します。教材数に版の違いは含めません。
 - [使用ライブラリとライセンス](assets/vendor/third-party.html)に記載したブラウザー用ファイル、数式フォントは同一サイトから読み込みます。
 
 ## ローカルでの確認
@@ -40,6 +48,8 @@ npm install --prefix "$qa_dir" --no-audit --no-fund playwright
 export NODE_PATH="$qa_dir/node_modules"
 export SIM_RESULTS="$qa_dir/results"
 node scripts/verify-catalog.cjs http://127.0.0.1:8765/ local
+node scripts/verify-ohm-water.cjs --model
+node scripts/verify-ohm-water.cjs http://127.0.0.1:8765/ local
 node scripts/verify-lessons.cjs http://127.0.0.1:8765/ local
 SIM_BROWSER=webkit node scripts/verify-lessons.cjs http://127.0.0.1:8765/ webkit
 ```

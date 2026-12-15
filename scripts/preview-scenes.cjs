@@ -1366,6 +1366,50 @@ window.createLessonScene = function (id, T) {
       }
       break;
     }
+    case "ohm-water": {
+      eye = [2.2, 2.35, 11];
+      // Paired hydraulic and electrical loops as in the simulator.
+      function frame(x1, x2, c, radius) {
+        const corners = [[x1, 1, 0], [x2, 1, 0], [x2, -1, 0], [x1, -1, 0]];
+        corners.forEach((p, i) => {
+          rod(p, corners[(i + 1) % 4], radius, c);
+          ball(...p, radius, c);
+        });
+      }
+      frame(-2.5, -.28, cyan, .105);
+      frame(.59, 2.46, ink, .05);
+      const wheel = (x, r, paddles, c) => {
+        ring(x, 0, .25, r, .049, c, "z");
+        for (let i = 0; i < paddles; i++) {
+          const a = i * TAU / paddles;
+          const xx = x + r * cos(a), yy = r * sin(a);
+          rod([x, 0, .25], [xx, yy, .25], .034, c);
+          box(xx, yy, .19, .12, .21, .25, c, .02).rotation.z = a - .24;
+        }
+        rod([x, 0, .03], [x, 0, .41], .115, silver);
+      };
+      rod([-2.5, 0, -.18], [-2.5, 0, .14], .42, teal);
+      ring(-2.5, 0, .13, .42, .05, silver, "z");
+      wheel(-2.5, .26, 6, chalk);
+      wheel(-.86, .59, 10, copper);
+      arrow([-1.9, 1.24, 0], [-1.07, 1.24, 0], blue);
+      rod([.59, -.59, 0], [.59, .29, 0], .251, teal);
+      rod([.59, .29, 0], [.59, .56, 0], .253, orange);
+      rod([.59, .56, 0], [.59, .64, 0], .134, silver);
+      rod([.59, -.63, 0], [.59, -.58, 0], .25, silver);
+      box(.59, .43, .255, .16, .038, .03, chalk);
+      box(.59, .43, .255, .038, .16, .03, chalk);
+      box(.59, -.42, .255, .16, .038, .03, chalk);
+      const glow = shine("#ffbf29");
+      ball(2.46, .15, 0, .482, glow);
+      rod([2.46, -.41, 0], [2.46, -.1, 0], .22, glow, .36);
+      for (let i = 0; i < 4; i++) ring(2.46, -.4 - i * .08, 0, .20, .056, silver);
+      for (const a of [.2, 1, 2.1, 3.04]) {
+        rod([2.46 + .63 * cos(a), .15 + .63 * sin(a), 0],
+          [2.46 + .82 * cos(a), .15 + .82 * sin(a), 0], .033, orange);
+      }
+      break;
+    }
     case "dc-circuit":
     case "capacitor":
     case "ac-circuit":

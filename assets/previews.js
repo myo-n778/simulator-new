@@ -870,6 +870,35 @@
           label(sign, x, 74, ink, 22);
         }
         break;
+      case "ohm-water": {
+        const loop = [36, 122, 36, 29, 134, 29, 134, 122, 36, 122];
+        path(loop, blue, 10);
+        path(loop, "#92ddfc", 6);
+        arrow(67, 18, 100, 18, blue);
+        arrow(100, 133, 67, 133, blue);
+        oval(36, 76, 17, 17, green, 2, "#d1fff7");
+        for (let i = 0; i < 8; i++) {
+          const a = turn * i / 8;
+          line(36, 76, 36 + 12 * cos(a), 76 + 12 * sin(a), green, 3);
+        }
+        ball(36, 76, 4, ink);
+        oval(109, 76, 25, 25, orange, 3, "#fff0cb");
+        for (let i = 0; i < 10; i++) {
+          const a = turn * i / 10;
+          line(109, 76, 109 + 25 * cos(a), 76 + 25 * sin(a), orange, 2);
+        }
+        ball(109, 76, 5, orange);
+        path([180, 67, 180, 29, 259, 29, 259, 122, 180, 122, 180, 83], ink, 2.8);
+        line(164, 67, 196, 67, ink, 2.8);
+        line(172, 83, 188, 83, ink, 6);
+        arrow(204, 18, 232, 18, orange);
+        oval(259, 76, 21, 21, orange, 2, "#ffed9c");
+        path([245, 61, 273, 91], ink, 2.6);
+        path([245, 91, 273, 61], ink, 2.6);
+        for (const i of [-1, 1]) for (const j of [-1, 1])
+          line(259 + i * 20, 76 + j * 20, 259 + i * 26, 76 + j * 26, orange, 2);
+        break;
+      }
       case "dc-circuit":
       case "capacitor":
       case "internal-resistance":

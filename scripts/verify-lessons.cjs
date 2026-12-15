@@ -29,6 +29,7 @@ const choices = {
   "wave-reflection": "amplitude",
   "circular-wave": "amplitude",
   "air-column-resonance": "length",
+  "ohm-water": "volts",
   "light-rgb": "red",
   "gas-molecule": "tSlider",
   "ideal-gas-process": "sampleN",
@@ -88,6 +89,14 @@ async function clickIf(p, sel) {
   return false;
 }
 async function snapshot(p, which) {
+  // Sample geometry and illumination, excluding moving dashes and rotor phase.
+  if (which === "ohm-water") {
+    return p.evaluate(() => {
+      const supply = document.querySelector("#water .feed");
+      const bulb = document.querySelector("#circuit .bulb");
+      return supply && bulb ? supply.getAttribute("d") + "/" + bulb.dataset.light : "";
+    });
+  }
   if (which === "dice-roll") return p.locator("#totalRolls").innerText();
   if (which === "wave" || which === "function-graph") {
     return p.evaluate(() =>

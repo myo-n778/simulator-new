@@ -74,6 +74,10 @@ async function verify() {
       ["レンツ リング", "coil-ring-induction"],
       ["音源 観測者", "doppler-effect"],
       ["気柱共鳴", "air-column-resonance"],
+      ["豆電球 水車", "ohm-water"],
+      ["すいりゅう", "ohm-water"],
+      ["ポンプ 並列", "ohm-water"],
+      ["混合回路", "ohm-water"],
       ["バネ", "spring-horizontal"],
     ]) {
       await filter(query);

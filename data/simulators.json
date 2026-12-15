@@ -622,6 +622,19 @@
     "lastReviewed": "2026-08-24"
   },
   {
+    "id": "ohm-water",
+    "title": "オームの法則と水流",
+    "category": "電磁気",
+    "route": "./simulators/ohm-water/",
+    "originalSource": "ohm-water-2026-12-15",
+    "alternateSources": [],
+    "status": "初版作成",
+    "dependencies": [],
+    "physicsModel": "オームの法則、直列・並列、合成抵抗、電圧、電流、電力、水流モデル",
+    "purpose": "電池と豆電球をつなぎ替え、水位差や水車の回転と豆電球の明るさを比べる。",
+    "lastReviewed": "2026-12-15"
+  },
+  {
     "id": "dc-circuit",
     "title": "直流回路・キルヒホッフの法則",
     "category": "電磁気",
