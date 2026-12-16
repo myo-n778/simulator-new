@@ -23,10 +23,16 @@
   const slot=name=>name==="free"?name:name+(prewired?"-wired":"-bare");
   function initialBoard(name) {
     const board=M.preset(name);
+    board.meterSize=.76;
     if(!prewired) board.wires=[];
     return board;
   }
   const snapshot=()=>JSON.stringify({board:data()});
+  function clearSelection(){
+    start=""; selected=""; instruction=null; hints=0;
+  }
+  // A layout edit changes no circuit equations. A wiring edit still cuts the power.
+  const electrical=b=>JSON.stringify([b.wires,b.parts.map(p=>[p.id,p.value])]);
   function remember(before=snapshot()) {
     active.past.push(before);
     if(active.past.length>75) active.past.shift();
@@ -40,9 +46,11 @@
   }
   function restore(from,to) {
     if(!active[from].length) return;
-    disconnect();
+    const next=JSON.parse(active[from].pop());
+    if(!result?.fault && electrical(next.board)===electrical(data()))clearSelection();
+    else disconnect();
     active[to].push(snapshot());
-    Object.assign(active,JSON.parse(active[from].pop()));
+    Object.assign(active,next);
     render();
   }
   function choose(name,target,goal) {
@@ -60,6 +68,7 @@
   function reset(keepValues=false) {
     remember(); disconnect();
     const b=initialBoard(data().name);
+    b.meterSize=data().meterSize;
     if(keepValues) for(const p of b.parts) if(part(p.id)) p.value=part(p.id).value;
     active.board=b;
     render();
@@ -99,6 +108,9 @@
     for(const k of layouts) pressed($(k),k===name);
     pressed($("current"),active.goal==="M");
     pressed($("voltage"),active.goal==="V");
+    for(const button of document.querySelectorAll("[data-meter-size]"))
+      pressed(button,Number(button.dataset.meterSize)===data().meterSize);
+    $("arrange").disabled=!data().parts.length || !!result?.fault;
     const target=$("target");
     if(target.dataset.name!==name) {
       target.dataset.name=name;
@@ -150,7 +162,7 @@
     $("stateText").textContent=result?.fault?"自動遮断":live()?"通電中":"配線中";
     $("power").setAttribute("aria-checked",String(live()));
     $("power").querySelector("span").textContent=live()?"スイッチを切る":"スイッチを入れる";
-    $("remove").hidden=!selected;
+    $("remove").hidden=!selected || (onTask() && !D.meter(part(selected)));
     if(selected) $("remove").textContent=label(selected)+"を外す";
     $("empty").hidden=!!data().parts.length;
     if($("leads").open) list();
@@ -193,7 +205,7 @@
     if(!onTask()) return describe("電池と豆電球を置いて、端子どうしをつなごう。","導線を押すと外れます。部品を選ぶと取り外せます。");
     if(!part("V")&&!part("M")) return describe("まず、使う計器を選ぼう。",
       prewired?"電池と豆電球はつながっています。必要に応じて導線を外しましょう。":
-      "丸い端子を2つ押すか、端子から端子へドラッグすると導線がつながります。");
+      "電池と豆電球はドラッグで動かせます。端子を2つ押すと導線がつながります。");
     if(!part(active.goal) || missing(active.goal).length)
       return describe("つなぎたい端子を順に2つ押そう。","導線を外すときは線を押します。端子からのドラッグでもつなげます。");
     describe("スイッチを入れて、針の振れ方を見よう。","＋・−の向きと、計器の最大目盛を確かめましょう。");
@@ -387,8 +399,7 @@
     });
   }
 
-  // Clamp the whole component to the board. Nearest vacant slot is used
-  // only for a new part. Existing parts follow valid pointer positions.
+  // Keep the complete part and its terminals inside the board.
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   function point(e) {
     const pt=board.createSVGPoint();
@@ -398,34 +409,81 @@
   }
   function position(p,x,y) {
     const [w,h]=D.bounds(p);
-    const left=p.kind==="junction"?h+25:h+10;
-    return [clamp(Math.round(x),w+12,888-w),clamp(Math.round(y),left,494-h)];
+    const top=p.kind==="junction"?h+25:h+10;
+    return [clamp(Math.round(x),w+12,888-w),clamp(Math.round(y),top,494-h)];
   }
-  function fits(p,x,y) {
-    const [w,h]=D.bounds(p);
-    return !data().parts.some(other=>{
+  function clearance(p,other) {
+    const [w,h]=D.bounds(p), [u,v]=D.bounds(other);
+    // Leads leave lamps sideways and meters below. The mixed circuit has
+    // 14 bench units between a full-size meter and the adjacent lamp.
+    return [w+u+14,h+v+(D.meter(p)||D.meter(other)?18:10)];
+  }
+  function fits(p,x,y,parts=data().parts) {
+    return !parts.some(other=>{
       if(other.id===p.id) return false;
-      const [u,v]=D.bounds(other);
-      return Math.abs(x-other.x)<w+u+5 && Math.abs(y-other.y)<h+v+4;
+      const [dx,dy]=clearance(p,other);
+      return Math.abs(x-other.x)<dx && Math.abs(y-other.y)<dy;
     });
   }
+  // The nearest valid point is at the requested position, opposite a part's
+  // edge, or at the intersection of two such edges. No coarse placement grid.
+  function vacant(p,requested,parts=data().parts) {
+    const [sx,sy]=position(p,...requested);
+    if(fits(p,sx,sy,parts)) return [sx,sy];
+    const xs=[sx,0,900], ys=[sy,0,504];
+    for(const other of parts) {
+      if(other.id===p.id)continue;
+      const [dx,dy]=clearance(p,other);
+      xs.push(other.x-dx,other.x+dx);
+      ys.push(other.y-dy,other.y+dy);
+    }
+    let best=null, cost=Infinity;
+    for(const a of xs) for(const b of ys) {
+      const [x,y]=position(p,a,b), delta=(x-sx)**2+(y-sy)**2;
+      if(delta<cost && fits(p,x,y,parts)){cost=delta;best=[x,y];}
+    }
+    return best;
+  }
+  function home(id,tidy=false) {
+    if(data().name==="single" && ["M","V"].includes(id))return [id==="M"?190:710,217];
+    if(tidy && data().name==="free")return {
+      P:[450,423], A:[340,89], B:[560,89], C:[340,259], D:[560,259],
+      J:[211,303], K:[689,303], M:[119,117], V:[781,117]
+    }[id];
+    return {P:[450,418], A:[307,99], B:[593,99], C:[450,261], D:[700,263],
+      J:[252,267], K:[648,267], M:[119,119], V:[781,119]}[id];
+  }
+  function changeLayout(size,tidy=false) {
+    if(gesture || result?.fault || ![.64,.76,1].includes(size))return;
+    const b=data(), original=tidy?M.preset(b.name).parts:[];
+    // Work on a copy. If the larger instruments cannot fit, leave all parts in place.
+    const parts=b.parts.map(p=>{
+      const base=original.find(other=>other.id===p.id);
+      const [x,y]=base?[base.x,base.y]:tidy?home(p.id,true):[p.x,p.y];
+      return {...p,x,y};
+    });
+    const fixed=parts.filter(p=>!D.meter(p));
+    for(const p of parts.filter(D.meter)) {
+      p.size=size;
+      const pos=vacant(p,[p.x,p.y],fixed);
+      if(!pos)return describe("大きな計器を置く場所がありません。","「配置を整える」を押すか、計器を小さくしてください。","bad");
+      [p.x,p.y]=pos;
+      fixed.push(p);
+    }
+    if(b.meterSize===size && JSON.stringify(b.parts)===JSON.stringify(parts))return;
+    remember();clearSelection();
+    b.parts=parts;b.meterSize=size;render();
+  }
+  for(const button of document.querySelectorAll("[data-meter-size]"))
+    button.onclick=()=>changeLayout(Number(button.dataset.meterSize));
+  $("arrange").onclick=()=>changeLayout(data().meterSize,true);
+
   function place(kind,where) {
     const id=nextId(kind);
     if(!id)return;
     const p=M.part(id,0,0);
-    const initial={P:[450,418], A:[307,99], B:[593,99], C:[450,261], D:[700,263],
-      J:[252,267], K:[648,267], M:[119,119], V:[781,119]}[id];
-    const choices=where?[where]:id==="M"||id==="V"?
-      (data().name==="single"?[[id==="M"?190:710,217],initial]:[initial]):[initial];
-    const [sx,sy]=choices[0];
-    let pos=choices.map(q=>position(p,...q)).find(q=>fits(p,...q));
-    if(!pos){
-      let min=Infinity;
-      for(let i=0;i<=900;i+=16) for(let j=0;j<=510;j+=16) {
-        const [x,y]=position(p,i,j), cost=(x-sx)**2+(y-sy)**2;
-        if(cost<min&&fits(p,x,y)){pos=[x,y]; min=cost;}
-      }
-    }
+    if(D.meter(p))p.size=data().meterSize;
+    const pos=vacant(p,where||home(id));
     if(!pos) return describe("部品を置ける場所がありません。","他の部品を少し動かしてください。","bad");
     remember(); disconnect();
     [p.x,p.y]=pos;
@@ -437,15 +495,21 @@
   function selectPart(id) {
     const previous=selected;
     interrupt();
-    disconnect();
+    clearSelection();
     selected=previous===id?"":id;
-    if(selected) instruction=[label(id)+"を選択中","本体を動かすか、「"+label(id)+"を外す」を押します。"];
+    if(selected && !live()) instruction=[label(id)+"を選択中",onTask()&&!D.meter(part(id))?
+      "本体をドラッグして動かします。導線はそのままついてきます。":
+      "本体を動かすか、「"+label(id)+"を外す」を押します。"];
     render();
   }
   function clickItem(el) {
     if(el.dataset.pin) pin(el.dataset.pin);
     else if(el.dataset.wire!==undefined) cut(Number(el.dataset.wire));
-    else if(el.classList.contains("movable")) selectPart(el.dataset.part);
+    else if(el.classList.contains("movable")) {
+      const id=el.dataset.part;
+      if((id==="M"||id==="V") && !start && !result?.fault) reader.open(id,false);
+      else selectPart(id);
+    }
   }
   const pickSelector="[data-pin],[data-wire],.movable";
   function gestureStart(e,item) {
@@ -480,7 +544,7 @@
   board.addEventListener("pointerdown",e=>{
     const item=e.target.closest(pickSelector);
     if(!item) {
-      if(start||selected){disconnect();render();}
+      if(start||selected){clearSelection();render();}
       return;
     }
     gestureStart(e,item);
@@ -489,7 +553,10 @@
     const p=part(g.id);
     if(!p) return;
     const [a,b]=position(p,x+g.offset[0],y+g.offset[1]);
-    if(fits(p,a,b)){p.x=a;p.y=b;}
+    if(fits(p,a,b)){p.x=a;p.y=b;return;}
+    // Slide along the edge instead of sticking when one coordinate is blocked.
+    if(fits(p,a,p.y))p.x=a;
+    else if(fits(p,p.x,b))p.y=b;
   }
   document.addEventListener("pointermove",e=>{
     const g=gesture;
@@ -498,8 +565,8 @@
       if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<6) return;
       g.dragged=true;
       if(g.pin || g.id) {
-        disconnect();
-        if(g.pin) start=g.pin;
+        if(g.pin) { disconnect(); start=g.pin; }
+        else clearSelection();
         render();
       }
     }
@@ -554,9 +621,9 @@
       const existing={amp:"M",volt:"V"}[g.pick];
       if(!part(existing)) place(g.pick,[x,y]);
       else {
-        const p=part(existing), pos=position(p,x,y);
-        if(!fits(p,...pos)) return describe("別の部品と重なります。","空いている場所に動かしてください。");
-        remember(); disconnect(); [p.x,p.y]=pos; render();
+        const p=part(existing), pos=vacant(p,[x,y]);
+        if(!pos)return;
+        remember(); clearSelection(); [p.x,p.y]=pos; render();
       }
     }
   });
@@ -576,7 +643,7 @@
       e.preventDefault();
       const [dx,dy]=({ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]})[e.key];
       const p=part(id), step=e.shiftKey?30:10, q=position(p,p.x+dx*step,p.y+dy*step);
-      if(fits(p,...q)) {remember(); disconnect(); [p.x,p.y]=q;render();}
+      if(fits(p,...q)) {remember(); clearSelection(); [p.x,p.y]=q;render();}
     } else return;
     const dest=pin?board.querySelector('[data-pin="'+pin+'"]'):id?board.querySelector('[data-part="'+id+'"]'):null;
     (dest||$("viewport")).focus({preventScroll:true});
@@ -586,7 +653,7 @@
     if(document.querySelector("dialog[open]")) return;
     if(e.key==="Escape"){
       if(gesture){interrupt();return;}
-      if(start||selected){disconnect();render();}
+      if(start||selected){clearSelection();render();}
       else if(document.body.classList.contains("expand")) setFull(false);
     }else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!e.target.closest("select,input")){
       e.preventDefault(); $(e.shiftKey?"redo":"undo").click();

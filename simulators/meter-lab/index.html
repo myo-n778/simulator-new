@@ -99,6 +99,14 @@
           <label class="toggle"><input type="checkbox" id="showValues" checked>測定値を表示</label>
           <button id="lens" aria-haspopup="dialog" title="3つの目盛りを見比べる">目盛りを拡大</button>
         </div>
+        <div class="fitMeters">
+          <span>計器の大きさ</span>
+          <div role="group" aria-label="計器の大きさ">
+            <button data-meter-size="0.64" title="小さく表示">小</button>
+            <button data-meter-size="0.76" title="標準の大きさ">中</button>
+            <button data-meter-size="1" title="元の大きさ">大</button>
+          </div>
+        </div>
         <div class="kits">
           <div class="kit amp">
             <button class="take" id="addM" data-pick="amp" aria-label="電流計を置く">
@@ -123,6 +131,7 @@
   </div>
   <section class="settings" aria-label="実験条件">
     <h2>実験条件</h2><div id="values" class="row"></div>
+    <button id="arrange" title="導線を残したまま部品を整列する">配置を整える</button>
     <label class="toggle"><input type="checkbox" id="motion" checked>電流の動きを表示</label>
   </section>
   <details class="notes">
@@ -138,7 +147,8 @@
   <h2 id="helpTitle">配線のしかた</h2>
   <ol>
     <li>「配線から」は導線がない状態で始まります。「配線済み」では電池と豆電球がつながっています。「自由制作」では、部品の配置から始められます。</li>
-    <li>金色の印が付いた豆電球が測定の対象です。使う計器を押して置きます。位置はドラッグで変えられます。</li>
+    <li>金色の印が付いた豆電球が測定の対象です。計器を押すと配線台に置けます。電池、豆電球、計器は本体をドラッグして動かせます。つないだ導線も一緒に動きます。</li>
+    <li>「計器の大きさ」は小・中・大の3段階です。計器の本体を押すとその文字盤を拡大できます。「配置を整える」で配線を残したまま部品を並べ直せます。移動や大きさの変更は「戻す」で取り消せます。</li>
     <li><b>導線を外す</b>ときは線を押します。間違えたときは「戻す」で元に戻せます。</li>
     <li><b>丸い端子を2つ</b>順に押すか、端子から端子までドラッグしてつなぎます。1つの端子に複数の導線をつなげられます。交差しただけの線はつながりません。</li>
     <li>計器の赤い＋端子と、黒い−端子3つのうち1つを使います。黒い端子の表示が最大目盛です。つないだ−端子から別の−端子へドラッグすると差し替えられます。2つを順に押しても同じです。</li>

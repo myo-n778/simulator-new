@@ -345,6 +345,81 @@ async function testUI() {
     assert.equal(await text("readV"),"3 V");
     assert.equal(await text("stateText"),"通電中");
     await shot("connected");
+    // Moving a part changes only its position. Check both ends of every lead
+    // against the occupied post centres rather than comparing screenshots.
+    const centres=()=>p.evaluate(()=>Object.fromEntries(Array.from(document.querySelectorAll("#board [data-part]"),
+      g=>[g.dataset.part,g.getAttribute("transform")])));
+    const locate=(x,y)=>p.evaluate(([x,y])=>{
+      const pt=new DOMPoint(x,y).matrixTransform(document.querySelector("#board").getScreenCTM());
+      return {x:pt.x,y:pt.y};
+    },[x,y]);
+    const pathData=()=>at("#board [data-wire] .under").evaluateAll(items=>items.map(el=>el.getAttribute("d")));
+    const checkLayout=async()=>{
+      assert(await at("#power").getAttribute("aria-checked")==="true");
+      assert.equal(await text("readM"),"300 mA");assert.equal(await text("readV"),"3 V");
+      await dial("M",.6);await dial("V",.2);
+      await expectFeedback(/^正解/);
+      assert.equal(await at("[data-wire]").count(),5);
+      const issues=await p.evaluate(()=>{
+        const groups=Array.from(document.querySelectorAll("[data-part] .selection"));
+        const ends=Array.from(document.querySelectorAll("[data-pin]")).map(pin=>{
+          const m=pin.transform.baseVal.getItem(0).matrix;return [m.e,m.f];
+        });
+        const errors=[];
+        groups.forEach((r,i)=>{
+          const a=r.getBoundingClientRect();
+          const {x,y,width,height}=r.getBBox();
+          const {e,f}=r.parentElement.transform.baseVal.getItem(0).matrix;
+          if(e+x<0||e+x+width>900||f+y<0||f+y+height>504)errors.push("outside");
+          for(const s of groups.slice(i+1)){
+            const b=s.getBoundingClientRect();
+            if(a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top)errors.push("collision");
+          }
+        });
+        for(const path of document.querySelectorAll("[data-wire] .under")){
+          for(const length of [0,path.getTotalLength()]){
+            const t=path.getPointAtLength(length);
+            if(!ends.some(([x,y])=>Math.hypot(t.x-x,t.y-y)<.2))errors.push("detached end");
+          }
+        }
+        return errors;
+      });
+      assert.deepEqual(issues,[]);
+    };
+    const move=async(id,x,y)=>{
+      const before=await centres(),paths=await pathData();
+      await drag("[data-part="+id+"]",await locate(x,y));
+      assert.notEqual((await centres())[id],before[id],"part moved: "+id);
+      assert.notDeepEqual(await pathData(),paths,"leads followed "+id);
+      await checkLayout();
+    };
+    const sizeButton=s=>'[data-meter-size="'+s+'"]';
+    const setSize=async s=>{
+      await at(sizeButton(s)).click();
+      assert.equal(await at(sizeButton(s)).getAttribute("aria-pressed"),"true");
+      for(const id of ["M","V"]) assert.equal(await at("[data-part="+id+"] .instrument").getAttribute("transform"),"scale("+s+")");
+      await checkLayout();
+    };
+    assert.equal(await at(sizeButton(.76)).getAttribute("aria-pressed"),"true");
+    const initial=await centres();
+    await move("P",305,396);await move("A",496,132);
+    await move("M",155,143);await move("V",756,233);
+    await shot("moved");
+    await at("[data-part=P]").press("ArrowRight");
+    const onRight=await centres();
+    await click("undo");assert.notEqual((await centres()).P,onRight.P);
+    await click("redo");assert.deepEqual(await centres(),onRight);await checkLayout();
+    await at("[data-part=A]").press("Delete");await checkLayout();
+    await setSize(.64);await shot("small");
+    await at("[data-part=V]").click();assert.match(await text("scaleTitle"),/電圧計/);
+    await click("closeDial");await at("[data-part=M]").press("Enter");
+    assert.match(await text("scaleTitle"),/電流計/);await click("closeDial");
+    await setSize(1);await setSize(.76);
+    const moved=await centres();await click("arrange");
+    assert.deepEqual(await centres(),initial);await checkLayout();
+    await click("undo");assert.deepEqual(await centres(),moved);await checkLayout();
+    await click("redo");assert.deepEqual(await centres(),initial);await checkLayout();
+    out.movement={moved,initial,sizes:[.64,.76,1],live:true};
     await click("practice");await unlabeled();
     await shot("practice");
     const mid=await at("[data-pick-scale=M2]").evaluate(el=>{
@@ -511,6 +586,15 @@ async function testUI() {
     await click("power");await expectFeedback(/^正解/);
     await click("zoom");assert.equal(await at("#zoom").getAttribute("aria-pressed"),"true");
     await click("zoom");await click("how");await at("#help [data-close]").click();
+    // The two outer bays in the mixed circuit must also take the large meters.
+    await click("addM");
+    for(const size of [.64,1,.76]) {
+      await at(sizeButton(size)).click();await click("arrange");
+      assert.equal(await at(sizeButton(size)).getAttribute("aria-pressed"),"true");
+      assert.equal(await at('.instrument[transform="scale('+size+')"]').count(),2);
+      assert.equal(await at("[data-wire]").count(),9);
+    }
+    out.mixedMeters=true;
     for(const [width,height] of [[1440,900],[1366,768],[1280,720],[1024,768],[960,640],[820,1180],[768,1024],[390,844],[360,800],[320,640]]) {
       await p.setViewportSize({width,height});
       await p.waitForTimeout(100);

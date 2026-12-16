@@ -16,6 +16,7 @@
     return label ? label + (side==="L"?" ＋":" −") : "豆電球 "+id + (side==="L"?" 左":" 右");
   }
   const meter = p => p.id==="M" || p.id==="V";
+  const size = p => meter(p) ? (p.size || 1) : 1;
   // Jack colours identify the physical connection, never the sign of a current.
   const leads = {ML:"#ff705b", M1:"#38d59b", M2:"#2dbeff", M3:"#b29aff",
     VL:"#ff596f", V1:"#f79549", V2:"#ff82cf", V3:"#ffd34f"};
@@ -28,12 +29,12 @@
     if (p.kind==="junction") return [20,20];
     if (p.kind==="lamp") return [94,76];
     if (p.kind==="battery") return [134,60];
-    return [107,106];
+    return [Math.ceil(107*size(p)),Math.ceil(106*size(p))];
   }
   function pinAt(p, side) {
     const sign = side==="L" ? -1 : 1;
     if (p.kind==="junction") return [p.x,p.y];
-    if (meter(p)) return [p.x+({L:-80,1:-33,2:22,3:77})[side],p.y+57];
+    if (meter(p)) return [p.x+({L:-80,1:-33,2:22,3:77})[side]*size(p),p.y+57*size(p)];
     return p.kind==="battery" ? [p.x+sign*118,p.y] : [p.x+sign*82,p.y+12];
   }
   const grad = (id, colors, dir="y") =>
@@ -155,7 +156,7 @@
   function dial(p, reading, prev, fault, socket, showValues) {
     const color=p.id==="M"?amp:volt;
     const labels=model.sides(p.id).map(side=>{
-      const [x]=pinAt({...p,x:0},side), token=p.id+side;
+      const [x]=pinAt({...p,x:0,size:1},side), token=p.id+side;
       const text=side==="L"?"＋":fmt(p.id,model.jackValue(token)).replace(" ","");
       return (socket===token?rect(x-27,76,54,23,6,gold):"")+
         label(x,93,text,side==="L"?21:text.length>=4?14:16,side==="L"?"#ff9d8e":token===socket?ink:"white",760);
@@ -163,7 +164,7 @@
     const theta=angle((reading||0)/p.value);
     const tilt=angle(prev||0);
     const face=scaleFace(p.id,showValues?socket:null);
-    return `<g class="instrument${fault?" slammed":""}" data-angle="${theta}" filter="url(#shade)">
+    return `<g class="instrument${fault?" slammed":""}" data-angle="${theta}" transform="scale(${size(p)})" filter="url(#shade)">
       ${rect(-104,-103,208,206,15,"url(#base)",color,2)}
       ${rect(-99,-98,198,123,10,"url(#housing)","#728891")}
       ${rect(-95,-95,190,116,7,"url(#dial)","#142635",2)}
@@ -185,12 +186,12 @@
     const metal = p.kind==="lamp" || p.kind==="junction";
     const grip = metal ? "url(#brass)" : side==="L"?"url(#red)":"url(#black)";
     return `<g data-pin="${pin}" role="button" tabindex="0" aria-pressed="${selected}"
-        aria-label="${name(pin)}" transform="translate(${x} ${y})">
+        aria-label="${name(pin)}" transform="translate(${x} ${y}) scale(${Math.max(.76,size(p))})">
       <title>${name(pin)}</title>
       ${leads[pin] ? circle(0,0,18,"#0b1a25",leads[pin],active?5.5:2.4) : ""}
       ${circle(0,0,16,"#101d25","#adbdc3",1.3)+circle(0,0,13,grip)+circle(0,0,7,"#112532","#f6e5c8",1.8)}
       <circle class="halo" r="21" fill="transparent" stroke-width="3"/>
-      ${circle(0,0,24,"transparent")}
+      ${circle(0,0,meter(p)&&size(p)<.7?19:24,"transparent")}
     </g>`;
   }
   function corners(points) {
@@ -246,8 +247,12 @@
     }
     // Use the original classroom layout when clear. Do not route a wire to
     // another post through a junction that it does not actually touch.
+    const original=board.name!=="free" && model.preset(board.name).parts.every(base=>{
+      const now=board.parts.find(p=>p.id===base.id);
+      return now && now.x===base.x && now.y===base.y;
+    });
     function presetLead(a,b) {
-      if(board.name==="free") return null;
+      if(!original) return null;
       const pair=model.circuits[board.name].leads.find(s=>s===a+" "+b || s===b+" "+a);
       if(!pair)return null;
       const [from,to]=pair.split(" "), [x,y]=ends[from], [u,v]=ends[to];
@@ -347,7 +352,6 @@
     for (const item of board.parts) {
       const p=meter(item)?{...item,value:model.range(board,item.id)}:item;
       const socket=meter(p)?model.socket(board,p.id):null;
-      const fixed = board.name!=="free" && !meter(p);
       if (p.kind!=="junction") {
         const [w,h]=bounds(p);
         const reading=state.result?.meters[p.id]?.reading;
@@ -355,13 +359,14 @@
           bulb(p,p.id===state.target,state.result?.bulbs[p.id]) :
           dial(p,reading,prev[p.id],state.result?.fault?.id===p.id,socket,state.showValues);
         const desc = ({amp:"電流計",volt:"電圧計",battery:"電池",lamp:"豆電球 "+p.id})[p.kind];
-        components.push(`<g data-part="${p.id}" transform="translate(${p.x} ${p.y})" aria-label="${desc} ${fmt(p.id,p.value)}"
-          ${fixed?'':'class="movable" role="button" tabindex="0"'}>
+        components.push(`<g data-part="${p.id}" transform="translate(${p.x} ${p.y})" aria-label="${desc} ${fmt(p.id,p.value)}。ドラッグまたは矢印キーで移動"
+          class="movable" role="button" tabindex="0">
+          <title>${desc}をドラッグして移動${meter(p)?"。押して目盛りを拡大":""}</title>
           <rect class="selection" x="${-w}" y="${-h}" width="${2*w}" height="${2*h}" rx="14"
             fill="transparent" stroke="${state.selected===p.id?amp:"none"}" stroke-width="2.5" stroke-dasharray="6 6"/>
           ${display}
         </g>`);
-      } else if(!fixed) {
+      } else {
         components.push(`<g data-part="${p.id}" class="movable" role="button" tabindex="0"
           transform="translate(${p.x} ${p.y})" aria-label="分岐点を移動">
           ${rect(-22,-37,44,45,8,"#365165",state.selected===p.id?amp:"#8ea4ab")}

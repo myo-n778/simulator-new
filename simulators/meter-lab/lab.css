@@ -93,6 +93,12 @@ aside button[aria-pressed=true],#portList button[aria-pressed=true] { --paper:#e
 .components { grid-template-columns:repeat(3,1fr); margin-top:10px }
 #build p { margin:12px 0 0; line-height:1.6 }
 #gauges { border-top:1px solid #dce5e9; padding-top:14px }
+.fitMeters { display:flex; align-items:center; gap:10px; margin-bottom:9px }
+.fitMeters span { font-size:15px; font-weight:640; color:var(--quiet); white-space:nowrap }
+.fitMeters>div { flex:1; display:flex; gap:5px }
+.fitMeters button { flex:1; min-height:37px; padding:3px 6px }
+#arrange { font-size:14px; color:var(--green); background:#e6f5f2; border-color:#b6dad3; padding:5px 10px }
+#arrange:hover { border-color:var(--green) }
 .kits { display:grid; gap:9px }
 .kit { --tint:#e6f7f5; --shade:#006550; --out:#1c897a; border:1px solid #d6e3e5; border-radius:12px; background:#f8fbfb; overflow:hidden }
 .volt { --tint:#f0eeff; --shade:#53458d; --out:#7262b8 }
@@ -165,6 +171,8 @@ body.expand { --shell:calc(100% - 22px) }
 body.expand .sim-shell-header { display:none }
 body.expand #board { max-height:max(405px,calc(100svh - 228px)) }
 @media (max-height:815px) and (min-width:961px) {
+  .fitMeters { margin-bottom:6px }
+  .fitMeters button { min-height:34px }
   .heading { min-height:61px; padding:7px 0 }
   .workspace { gap:14px }
   aside { padding:13px 16px; gap:10px }
@@ -189,6 +197,7 @@ body.expand #board { max-height:max(405px,calc(100svh - 228px)) }
   .modes button { padding:6px 11px }
 }
 @media (max-width:960px) {
+  .fitMeters button { min-height:40px }
   .workspace { grid-template-columns:1fr }
   aside { display:grid; grid-template-columns:1fr 1fr; gap:10px 20px; align-items:start }
   #power { grid-column:1/-1; min-height:46px }
