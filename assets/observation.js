@@ -85,6 +85,9 @@
           facts.push(clean(row.firstElementChild.textContent+" "+row.lastElementChild.textContent));
       }
     }
+    for(const row of document.querySelectorAll("html[data-electro] #metrics > div")) {
+      facts.push(clean(row.firstElementChild.textContent+" "+row.lastElementChild.textContent));
+    }
     const note=document.querySelector(".interference-readout");
     if (note) facts.push(clean(note.innerText));
     if (byId("diceCanvas")) {

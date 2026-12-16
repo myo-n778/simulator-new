@@ -8,11 +8,24 @@
 
 ## 教材を探す
 
-一覧には106教材があります。分野やキーワードで絞り込み、カードの教材名から開けます。キーボードでは `/` で検索欄に移動し、Enter キーで先頭の教材を開きます。スペースで区切った語をすべて含む教材を検索します。
+一覧には112教材があります。分野やキーワードで絞り込み、カードの教材名から開けます。キーボードでは `/` で検索欄に移動し、Enter キーで先頭の教材を開きます。スペースで区切った語をすべて含む教材を検索します。
 
 「元版」「リメイク版」「3D版」の各リンクで版を選べます。一覧の「3D版のみ」は8教材を表示します。授業中は「教材を選ぶ」から別の教材に移ったり、開いている教材のURLをコピーしたりできます。「一覧へ」で元の検索結果に戻れます。
 
 お気に入りと最近見た20件はサイト別・ブラウザー別に保存されます。履歴は「最近見た」から消せます。別の端末や公開先との同期はありません。
+
+## 静電気の実験
+
+一覧で [静電気実験](https://kawalabo-physics.pages.dev/#q=%E9%9D%99%E9%9B%BB%E6%B0%97%E5%AE%9F%E9%A8%93) を検索すると、次の6教材が並びます。条件を変える前に「図を比較」で基準を記録すると、元の図と数値を残して比較できます。
+
+| 教材 | 最初に試す操作 |
+| --- | --- |
+| [静電気力](./simulators/coulomb-force/) | 20 cmと40 cmの力を比べ、Bの符号を変えます。 |
+| [電場](./simulators/electric-field-lines/) | 「正と正」「正と負」で中央の電場を比べ、試験電荷だけを負にします。 |
+| [ガウスの法則](./simulators/gauss-law/) | 点・線・面の3通りで、距離を2倍にしたときの電場を比べます。 |
+| [電位と仕事](./simulators/electric-potential-work/) | 「同じ電位の2点」で、円弧と直線の途中の位置エネルギーを見比べます。 |
+| [コンデンサ](./simulators/parallel-plate-capacitor/) | 6 V・4 mmから、電池の接続を変えて8 mmまで広げた2例を比べます。 |
+| [箔検電器](./simulators/leaf-electroscope/) | 「指を先に離す」「棒を先に離す」を選び、それぞれ4手進めます。棒の正負も替えてみましょう。 |
 
 ## 電流計と電圧計のつなぎ方
 
@@ -46,7 +59,7 @@
 - `assets/catalog-data.js` は検索語、版、履歴、教材間の移動を扱います。`assets/index.js` は一覧を、`assets/previews.js` は教材の線図を描きます。
 - 元版とリメイク版には `assets/sim-shell.js` の共通ヘッダーを使います。条件だけで決まる現象には再生操作を付けません。
 - 共通の3D表示は `3d/topics.js` と `3d/scenes.js` に登録します。円形コイルと金属リングの専用画面は `simulators/coil-ring-induction/` にあります。
-- 143通りの入口と、従来のURLで開ける保管版4画面を検査します。教材数に版の違いは含めません。
+- 149通りの入口と、従来のURLで開ける保管版4画面を検査します。教材数に版の違いは含めません。
 - [使用ライブラリとライセンス](assets/vendor/third-party.html)に記載したブラウザー用ファイル、数式フォントは同一サイトから読み込みます。
 
 ## ローカルでの確認
@@ -66,6 +79,9 @@ npm install --prefix "$qa_dir" --no-audit --no-fund playwright
 export NODE_PATH="$qa_dir/node_modules"
 export SIM_RESULTS="$qa_dir/results"
 node scripts/verify-catalog.cjs http://127.0.0.1:8765/ local
+node scripts/check-electrostatics.cjs
+node scripts/verify-electrostatics.cjs http://127.0.0.1:8765/ local
+SIM_BROWSER=webkit node scripts/verify-electrostatics.cjs http://127.0.0.1:8765/ local-webkit
 node scripts/verify-meter-lab.cjs --model
 node scripts/verify-meter-lab.cjs http://127.0.0.1:8765/ local
 node scripts/verify-meter-wires.cjs http://127.0.0.1:8765/ local

@@ -86,6 +86,12 @@
     "young-experiment": "二重スリット ダブルスリット 干渉縞",
     "air-wedge-interference": "くさび型 干渉縞",
     "newton-rings": "ニュートン環 干渉縞",
+    "coulomb-force": "静電気実験 静電気力 せいでんき クーロン力 反発 引き合う 引きつける 斥力 逆二乗",
+    "electric-field-lines": "静電気実験 電界 でんば ベクトル 合成 電場の向き 電気力線 双極子",
+    "gauss-law": "静電気実験 ガウスの法則 ガウス面 がうす 電界 面密度 線密度 点電荷 線電荷 面電荷",
+    "electric-potential-work": "静電気実験 静電ポテンシャル 電位差 電圧 等電位面 仕事 保存力",
+    "parallel-plate-capacitor": "静電気実験 コンデンサ コンデンサー キャパシタ 静電容量 誘電分極 誘電率 コンデンサーのエネルギー",
+    "leaf-electroscope": "静電気実験 はくけんでんき 箔検電器 泊検電器 金箔 銀箔 アース 指 静電誘導 誘導帯電 帯電棒",
     "electric-field": "電界 クーロンの法則 点電荷 電気力線 等電位線",
     "meter-lab": "でんりゅうけい でんあつけい 豆電球 まめでんきゅう 電池 乾電池 配線 導線 つなぎかた 接続 計器 回路 直並列 レンジ 最大目盛 極性 端子 ショート 振り切れ 短絡 電流の測り方 電圧の測り方",
     "ohm-water": "水流モデル すいりゅう おーむ 抵抗 豆電球 まめでんきゅう 乾電池 電池 ポンプ 水車 すいしゃ 水位差 高さ 落差 明るさ 直列接続 並列接続 直並列 混合回路 直流回路 電圧降下",
@@ -332,6 +338,7 @@
     });
   }
   function connect() {
+    if (location.protocol === "file:" && document.documentElement.dataset.electro) return;
     const home = document.querySelector(".sim-shell-back, [data-catalog-back]");
     if (!home || home.dataset.connected || document.querySelector(".lesson-menu")) return;
     home.dataset.connected = "true";

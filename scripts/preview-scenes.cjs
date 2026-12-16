@@ -1626,6 +1626,97 @@ window.createLessonScene = function (id, T) {
       arrow([-0.79, 1.35, 0.47], [0.83, 1.35, 0.47], orange, 0.053);
       break;
     }
+    case "coulomb-force": {
+      eye=[0.7,2.2,10];
+      for(const d of [-1,1]){
+        const x=d*1.06;
+        ball(x,0,0,.57,red);
+        box(x,.06,.556,.58,.105,.068,chalk);
+        box(x,.06,.556,.105,.58,.068,chalk);
+        arrow([x+.63*d,0,0],[x+1.93*d,0,0],blue,.086);
+        rod([x,-.87,-.12],[x,-.87,.25],.028,iron);
+      }
+      rod([-1.06,-.87,.045],[1.06,-.87,.045],.025,iron);
+      break;
+    }
+    case "electric-field-lines": {
+      eye=[1.4,2.35,10];
+      for(let i=0;i<12;i++){
+        const a=i*TAU/12;
+        arrow([.48*cos(a),.48*sin(a),0],[1.69*cos(a),1.69*sin(a),0],blue,.039);
+      }
+      ball(0,0,0,.47,red);
+      box(0,.07,.463,.47,.082,.05,chalk);
+      box(0,.07,.463,.082,.47,.05,chalk);
+      ball(2.24,0,0,.19,gold);
+      arrow([2.37,0,0],[3.71,0,0],teal,.076);
+      break;
+    }
+    case "gauss-law": {
+      eye=[2.2,2.6,10];
+      ball(0,0,0,1.37,glass(cyan,.15));
+      for(const axis of ["x","y","z"])ring(0,0,0,1.375,.016,blue,axis);
+      ball(0,0,0,.36,red);
+      box(0,.045,.357,.36,.06,.042,chalk);
+      box(0,.045,.357,.06,.36,.042,chalk);
+      for(let i=0;i<8;i++){
+        const a=i*TAU/8;
+        arrow([cos(a)*.74,sin(a)*.74,0],[cos(a)*1.94,sin(a)*1.94,0],orange,.047);
+      }
+      for(const d of [-1,1])arrow([0,0,.8*d],[0,0,1.9*d],orange,.046);
+      break;
+    }
+    case "electric-potential-work": {
+      eye=[1.8,7.3,8];
+      for(const r of [.69,1.16,1.65,2.11])ring(0,0,0,r,.024,blue);
+      ball(0,.05,0,.33,red);
+      rotate(()=>{
+        box(0,0,0,.36,.062,.052,chalk);
+        box(0,0,0,.062,.36,.052,chalk);
+      },[.051,.266,.246],[-.733,.17,0]);
+      tube(curve(t=>[1.65*cos(t*PI/2),.10,-1.65*sin(t*PI/2)]),.048,gold);
+      dash(curve(t=>[1.65*(1-t),.085,-1.65*t],18),.026,teal);
+      for(const [x,z] of [[1.65,0],[0,-1.65]])ball(x,.105,z,.165,teal);
+      arrow([1.85,.11,0],[3.09,.11,0],orange,.055);
+      break;
+    }
+    case "parallel-plate-capacitor": {
+      eye=[4.3,3.3,10];
+      for(const d of [-1,1]){
+        const x=1.28*d;
+        box(x,.09,0,.124,2.42,1.6,d===-1?copper:blue);
+        rod([x,0,0],[2.62*d,0,0],.06,silver);
+        ball(2.62*d,0,0,.116,iron);
+        for(const y of [-.74,.09,.92]){
+          box(x,y,.813,.20,.043,.048,chalk);
+          if(d<0)box(x,y,.813,.043,.2,.048,chalk);
+        }
+      }
+      for(const y of [-.76,0,.76])for(const z of [-.49,.49])
+        arrow([-1.14,y,z],[1.12,y,z],teal,.052);
+      break;
+    }
+    case "leaf-electroscope": {
+      eye=[2.7,2.7,10];
+      rod([.55,-1.38,0],[.55,-1.23,0],1.43,ink);
+      rod([.55,-1.23,0],[.55,.81,0],1.27,glass(cyan,.13),1.27,true);
+      ring(.55,.81,0,1.27,.032,silver);
+      rod([.55,.77,0],[.55,.84,0],1.27,glass(cyan,.32));
+      rod([.55,.74,0],[.55,1,0],.24,iron);
+      rod([.55,.06,0],[.55,1.4,0],.062,gold);
+      rod([.55,1.36,0],[.55,1.47,0],.585,gold);
+      for(const d of [-1,1]){
+        const strip=box(.55+d*.36,-.387,0,.118,1.18,.28,gold);
+        strip.rotation.z=d*.665;
+      }
+      rod([-3.29,1.14,.18],[-.41,1.39,.18],.197,red);
+      for(let i=0;i<4;i++){
+        const x=-.77-i*.55,y=1.36-i*.048;
+        box(x,y,.376,.202,.049,.041,chalk);
+        box(x,y,.376,.049,.20,.041,chalk);
+      }
+      break;
+    }
     case "electric-field": {
       eye = [1.1, 2.6, 10];
       for (const k of [-1, 1]) {

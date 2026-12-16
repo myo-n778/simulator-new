@@ -139,6 +139,8 @@ async function verify() {
       .getByRole("link", { name: /の3D版/ })
       .click();
     await p.locator("#world").waitFor();
+    // Let the dynamically loaded comparison menu finish before navigating again.
+    await p.locator(".observe-open").waitFor({ state: "attached" });
     await p.locator(".lesson-menu .jump").waitFor();
     assert.equal(await p.locator(".lesson-menu .save").getAttribute("aria-pressed"), "true");
     // Use an isolated clipboard stub and verify the 3D topic fragment.
@@ -174,6 +176,7 @@ async function verify() {
     await p.locator("button[data-layout=grid]").click();
     await filter("運動量保存");
     await p.locator("#search").press("Enter");
+    await p.locator(".observe-open").waitFor({ state: "attached" });
     await p.locator(".lesson-settings summary").click();
     await p.locator("[data-remake-theme=dark]").click();
     assert(await p.locator("body.remake-dark").count());
@@ -190,11 +193,13 @@ async function verify() {
     await p.locator(".lesson-menu input").fill("金属リング");
     await p.locator(".lesson-menu input").press("Enter");
     await p.locator("#run").waitFor();
+    await p.locator(".observe-open").waitFor({ state: "attached" });
     await p.locator(".lesson-menu .save").click();
     await p.locator(".lesson-menu .jump").click();
     await p.locator(".lesson-menu input").fill("ドップラー");
     await p.locator(".lesson-menu input").press("Enter");
     await p.locator("#world").waitFor();
+    await p.locator(".observe-open").waitFor({ state: "attached" });
     // The canvas loads before the menu's catalog request. Wait for the destination
     // to be usable before following the return link, including on slower networks.
     await p.locator(".lesson-menu .jump").waitFor();
@@ -217,6 +222,7 @@ async function verify() {
     await late.scrollIntoViewIfNeeded();
     const scrollY = await p.evaluate(() => window.scrollY);
     await late.click();
+    await p.locator(".observe-open").waitFor({ state: "attached" });
     await p.locator(".lesson-menu .jump").waitFor();
     await p.locator(".sim-shell-back").click();
     await loaded();
@@ -270,6 +276,7 @@ async function verify() {
     await selectTab("favorites");
     assert.equal(await count(), 1);
     await byId("momentum").locator(".lesson").click();
+    await p.locator(".observe-open").waitFor({ state: "attached" });
     await p.locator(".lesson-menu .jump").waitFor();
     out.restrictedStorage = true;
     assert.deepEqual(errors, []);

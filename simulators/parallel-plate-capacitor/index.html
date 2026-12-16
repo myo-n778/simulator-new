@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja" data-electro="parallel-plate-capacitor">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>平行板コンデンサ｜物理シミュレーター</title>
+  <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+  <link rel="stylesheet" href="../../assets/common-sim.css">
+  <link rel="stylesheet" href="../../assets/electrostatics.css">
+  <script src="../../assets/sim-shell.js"></script>
+  <script defer src="../../assets/electrostatics-model.js"></script>
+  <script defer src="../../assets/electrostatics-draw.js"></script>
+  <script defer src="../../assets/electrostatics.js"></script>
+</head>
+<body>
+  <script>PhysicsSimShell.create({title:"平行板コンデンサ",basePath:"../../"});</script>
+  <main>
+    <h1 class="sr">平行板コンデンサ</h1>
+    <nav class="series" aria-label="静電気の実験">
+      <a href="../coulomb-force/index.html"><span>01</span>静電気力</a>
+      <a href="../electric-field-lines/index.html"><span>02</span>電場</a>
+      <a href="../gauss-law/index.html"><span>03</span>ガウスの法則</a>
+      <a href="../electric-potential-work/index.html"><span>04</span>電位と仕事</a>
+      <a href="../parallel-plate-capacitor/index.html" aria-current="page"><span>05</span>コンデンサ</a>
+      <a href="../leaf-electroscope/index.html"><span>06</span>箔検電器</a>
+    </nav>
+    <section class="experiment" aria-label="コンデンサの実験">
+      <div class="present">
+        <figure id="stage">
+          <figcaption>
+            <h2 id="question"></h2>
+            <button id="expand" aria-label="図を拡大" title="図を拡大">
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg>
+            </button>
+          </figcaption>
+          <canvas id="experiment" width="1200" height="684" role="img" aria-label="コンデンサの実験図" aria-describedby="reading"></canvas>
+          <div class="legend" id="legend"></div>
+          <div id="metrics"></div>
+          <p id="reading" role="status" aria-live="polite"></p>
+        </figure>
+      </div>
+      <section class="panel" aria-label="実験の操作">
+        <header><h2>条件を変える</h2><button id="reset"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4v6h6M4 10a8.7 8.7 0 1 1 1.7 8"/></svg>初期化</button></header>
+        <div id="controls"></div>
+        <div id="actions"></div>
+        <p class="hint" id="hint"></p>
+      </section>
+    </section>
+    <section class="guide">
+      <h2 id="relation"></h2>
+      <div id="insight"></div>
+      <details id="notes">
+        <summary>式とモデルの前提</summary>
+        <div id="explanation"></div>
+      </details>
+    </section>
+    <noscript>実験を動かすにはJavaScriptを有効にしてください。</noscript>
+  </main>
+</body>
+</html>

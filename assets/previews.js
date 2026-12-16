@@ -851,6 +851,79 @@
         line(126, 57, 110, 83, blue, 5);
         arrow(152, 45, 218, 45);
         break;
+      case "coulomb-force":
+        for (const d of [-1, 1]) {
+          const x=150+50*d;
+          ball(x,68,19,red);
+          line(x-9,68,x+9,68,"white",3);
+          line(x,59,x,77,"white",3);
+          arrow(x+d*22,68,x+d*76,68,blue,3.4);
+          dotted(x,90,x,117);
+        }
+        line(100,108,200,108,ink,1.6);
+        label("r",150,123);
+        break;
+      case "electric-field-lines":
+        for (let n=0;n<12;n++) {
+          const a=n*turn/12;
+          arrow(130+19*cos(a),75+19*sin(a),130+65*cos(a),75+65*sin(a),blue,1.8);
+        }
+        ball(130,75,17,red);
+        line(122,75,138,75,"white",3);
+        line(130,67,130,83,"white",3);
+        arrow(208,75,265,75,green,3.2);
+        ball(208,75,5,green);
+        label("P",207,56,green);
+        break;
+      case "gauss-law":
+        oval(150,77,63,63,blue,1.7,pale);
+        oval(150,77,63,18,cyan,1.3,null,[4,4]);
+        oval(150,77,19,63,cyan,1.3,null,[4,4]);
+        for(let i=0;i<8;i++) {
+          const a=(i+.5)*turn/8;
+          arrow(150+40*cos(a),77+40*sin(a),150+75*cos(a),77+75*sin(a),orange);
+        }
+        ball(150,77,12,red);
+        line(144,77,156,77,"white",2.5);
+        line(150,71,150,83,"white",2.5);
+        break;
+      case "electric-potential-work":
+        for (const r of [22,38,54]) oval(124,80,r,r,blue,1.45,null,[4,4]);
+        ball(124,80,12,red);
+        line(118,80,130,80,"white",2.4);
+        line(124,74,124,86,"white",2.4);
+        dotted(124,26,178,80);
+        oval(124,80,54,54,orange,2.9,null,[],1.5*pi,turn);
+        ball(124,26,5.4,ink);
+        ball(178,80,5.4,ink);
+        label("B",106,18);label("A",194,79);
+        arrow(178,80,245,80,green);
+        break;
+      case "parallel-plate-capacitor":
+        path([98,63,51,63,51,134,144,134],ink,2);
+        path([202,63,249,63,249,134,156,134],ink,2);
+        line(144,122,144,146,ink,2.5);
+        line(156,127,156,141,ink,2.5);
+        box(85,16,16,94,"#fabcb4",red);box(199,16,16,94,pale,blue);
+        for(const y of [28,51,74,97]) {
+          label("+",93,y,red,15);label("−",207,y,blue,15);
+          arrow(110,y,190,y,green,2.1);
+        }
+        break;
+      case "leaf-electroscope":
+        box(113,53,122,82,"#e6f3fa",soft,12);
+        box(106,133,136,8,ink,ink,3);
+        line(174,30,174,79,orange,6);
+        for(const d of [-1,1]){
+          line(174,78,174+d*31,117,"#d69517",6);
+          label("+",174+d*42,106,red,17);
+        }
+        box(158,46,32,12,ink,ink,3);
+        box(143,23,62,13,"#f4be57",orange,6);
+        box(37,17,88,24,red,red,8);
+        for(const x of [51,71,91,111])label("+",x,29,"white",16);
+        for(const x of [153,174,195])label("−",x,14,blue,18);
+        break;
       case "electric-field":
         for (const s of [-1, 1])
           for (const amp of [25, 51, 76]) {
