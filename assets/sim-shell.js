@@ -245,6 +245,9 @@
       const limit = scenario.duration ? scenario.duration(reference) : Infinity;
       const at = Math.min(time,limit);
       const baseline = changed.length ? scenario.calc(reference,at) : result;
+      // Per-frame models are fresh objects. Let a lesson use shared axes
+      // without modifying the saved conditions or the calculated values.
+      if (changed.length) scenario.shareScale?.(baseline.visual,result.visual);
       const diff = [];
       for (const item of result.metrics) {
         const old = baseline.metrics.find(m=>m.label===item.label);

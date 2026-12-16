@@ -61,6 +61,56 @@ function checkModelControls() {
 async function checkSpecial(page, v) {
   const el=s=>page.locator(s);
   const wait=ms=>page.waitForTimeout(ms);
+  if (v.id==="phase-diagram") {
+    const temp=el("#condition-temperature"),pressure=el("#condition-logPressure");
+    const phase=()=>el(".lab-readout strong").nth(1).innerText();
+    const states=[];
+    for (const [log,t,expected] of [
+      ["0","-5","固体"],["0","25","液体"],["0","150","気体"],
+      ["-3","-50","固体"],["-3","10","気体"],["-2.2","0.3","液体"],
+      ["2.5","400","超臨界流体"],["0","150","気体"]
+    ]) {
+      await pressure.fill(log);await temp.fill(t);
+      assert.equal(await phase(),expected);
+      states.push([log,t,expected]);
+    }
+    return {states};
+  }
+  if (v.id==="prism-dispersion") {
+    const angles=[];
+    for (const nm of [700,550,400]) {
+      await el("#condition-wavelength").fill(String(nm));
+      const d=Number.parseFloat(await el(".lab-readout strong").nth(1).innerText());
+      const index=1.5046+.0042/(nm/1000)**2;
+      const minimum=360/Math.PI*Math.asin(index*Math.sin(Math.PI/8))-45;
+      assert(Math.abs(d-minimum)<.0051);
+      angles.push(d);
+    }
+    assert(angles[2]>angles[1]&&angles[1]>angles[0]);
+    return {angles};
+  }
+  if (v.id==="polarization" && !v.key.endsWith("-3d")) {
+    const at90=el("#condition-angle");
+    await at90.fill("90");
+    const values=await el(".lab-readout strong").allTextContents();
+    assert.deepEqual(values.slice(0,3).map(parseFloat),[0,0,0]);
+    return {values};
+  }
+  if (v.id==="forced-resonance") {
+    assert.equal(await el("#condition-damping").inputValue(),"0.15");
+    const amplitude=async()=>parseFloat(await el(".lab-readout strong").first().textContent());
+    const initial=await amplitude();
+    await el("#condition-force").fill("10");
+    const doubled=await amplitude();
+    assert(Math.abs(doubled-2*initial)<.00002);
+    return {initial,doubled};
+  }
+  if (v.id==="entropy-process") {
+    await el("#condition-heatCapacity").fill("1000");
+    const value=parseFloat(await el(".lab-readout strong").nth(3).textContent());
+    assert(Math.abs(value-1000*Math.log(390**2/(500*280)))<.001);
+    return {value};
+  }
   if (v.id==="wave-packet") {
     const speeds=()=>el(".lab-readout strong").allTextContents().then(rows=>rows.slice(0,2).map(parseFloat));
     assert.deepEqual(await speeds(),[2.229,2.94]);
@@ -142,6 +192,19 @@ async function compare(page,v,model) {
     if (v.id==="radiation-shielding") {
       assert.match(text[0],/紙 0\.1 mm.*β線の透過率.*100%/);
       assert.match(text[1],/アルミ板 4 mm.*β線の透過率.*　0%/);
+    }
+    if(v.id==="entropy-process"){
+      // The same bar represents double the entropy change at double c.
+      // Count the blue bar away from labels and its reference marker.
+      const heights=await el(".lab-compare-pair canvas").evaluateAll(cs=>cs.map(c=>{
+        const x=Math.floor(c.width*.43);
+        const rgba=c.getContext("2d").getImageData(x,0,1,c.height).data;
+        let pixels=0;
+        for(let i=0;i<rgba.length;i+=4)
+          if(rgba[i]<55 && rgba[i+1]>78 && rgba[i+1]<119 && rgba[i+2]>146) pixels++;
+        return pixels;
+      }));
+      assert(heights[0]>8 && Math.abs(heights[1]/heights[0]-2)<.18,"entropy scale "+heights);
     }
     await el(".lab-compare-mode").selectOption("after");
     assert.equal(await el(".lab-compare-pair canvas:visible").count(),1);

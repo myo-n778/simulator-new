@@ -84,11 +84,11 @@
 
   function drawGraph(ctx, width, height, visual) {
     drawGrid(ctx, width, height, visual.background);
-    const left = 58, top = 68, graphW = width - 92, graphH = height - 132;
+    const left = visual.maximum ? 70 : 58, top = 68, graphW = width - left - 34, graphH = height - 132;
     ctx.strokeStyle = "#98a2b3"; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, top + graphH); ctx.lineTo(left + graphW, top + graphH); ctx.stroke();
     label(ctx, visual.xLabel || "x", left + graphW, top + graphH + 22, "#667085", 12, "right");
-    label(ctx, visual.yLabel || "y", 8, visual.maximum ? top-21 : top+9, "#667085", 11, "left");
+    label(ctx, visual.yLabel || "y", 8, visual.maximum ? top-21 : top+9, "#475467", 12, "left");
     if (visual.speeds) {
       // Both arrows use the same metre scale as the 12 m x-axis.
       const names=["位相","群"], colors=["#2364aa","#b33737"];
@@ -106,7 +106,8 @@
       for (const part of [0, .25, .5, .75, 1]) {
         const y=top+(1-part)*graphH;
         if (part) segment(ctx,left,y,left+graphW,y,"#c3cedc",1);
-        label(ctx,String(visual.maximum*part),left-6,y,"#344054",12,"right");
+        const tick=visual.maximum*part;
+        label(ctx,tick===0?"0":String(+tick.toPrecision(4)),left-7,y,"#344054",12,"right");
       }
       label(ctx,"0",left,top+graphH+22,"#475467",12,"center");
     }
@@ -115,9 +116,13 @@
       const x = left + clamp(visual.markerX, 0, 1) * graphW;
       ctx.strokeStyle = "#dc4c45"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
       ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + graphH); ctx.stroke(); ctx.setLineDash([]);
-      if (Number.isFinite(visual.markerY)) dot(ctx,x,top+(1-clamp(visual.markerY,0,1))*graphH,5,"#c2413b");
+      if (Number.isFinite(visual.markerY)) {
+        const y=top+(1-clamp(visual.markerY,0,1))*graphH;
+        ctx.save();ctx.setLineDash([5,4]);segment(ctx,left,y,x,y,"#b13328",1.5);ctx.restore();
+        dot(ctx,x,y,7,"#c2413b");
+      }
     }
-    (visual.legend || []).forEach((item, index) => label(ctx, item.label, left + index * Math.min(130,(width-65)/Math.max(1,visual.legend.length)), 46, item.color, 12));
+    (visual.legend || []).forEach((item,index)=>label(ctx,item.label,left+index*Math.min(130,(width-left)/Math.max(1,visual.legend.length)),46,item.color,12));
     if (visual.title) label(ctx, visual.title, width / 2, 28, "#17202a", 16, "center");
   }
 
@@ -167,17 +172,24 @@
     const bars = visual.bars || [];
     const max = Math.max(1e-12, visual.max || Math.max(...bars.map(item => Math.abs(item.value)), 1));
     const signed = bars.some(item=>item.value<0);
-    const base=height*(signed?.49:.8), chartH=height*(signed?.28:.58);
+    const base=height*(signed?.51:.8), chartH=signed?Math.max(12,Math.min(height*.266,base-84)):height*.58;
     const slot = (width - 80) / Math.max(1, bars.length);
     bars.forEach((item, index) => {
       const barH = Math.abs(item.value) / max * chartH;
       const x = 50 + index * slot + slot * .18;
       ctx.fillStyle = item.color || "#2364aa"; ctx.fillRect(x,item.value<0?base:base-barH,slot*.64,barH);
-      label(ctx, item.label, x + slot * .32, signed?height*.91:base+22, "#344054", 12, "center");
-      label(ctx, item.display ?? fmt(item.value), x + slot * .32, item.value<0?base+barH+15:base-barH-15, item.color || "#2364aa", 12, "center");
+      if (visual.reference) {
+        const y=base-visual.reference[index]/max*chartH;
+        ctx.save();ctx.setLineDash([6,4]);
+        segment(ctx,x-3,y,x+slot*.64+3,y,"#253854",2.5);ctx.restore();
+      }
+      label(ctx, item.label, x + slot * .32, signed?height*.91:base+22, "#344054", 14, "center");
+      const extent=Math.max(barH,Math.abs(visual.reference?.[index]||0)/max*chartH);
+      label(ctx,item.display??fmt(item.value),x+slot*.32,item.value<0?base+extent+15:base-extent-15,item.color||"#2364aa",12,"center");
     });
     ctx.strokeStyle = "#98a2b3"; ctx.beginPath(); ctx.moveTo(35, base); ctx.lineTo(width - 25, base); ctx.stroke();
-    if (visual.title) label(ctx, visual.title, width / 2, 30, "#17202a", 16, "center");
+    if (visual.title) label(ctx,visual.title,width/2,24,"#17202a",16,"center");
+    if (visual.reference) label(ctx,"破線は基準の値（J/K）",width/2,46,"#324c6b",13,"center");
   }
 
   function segment(ctx, x1, y1, x2, y2, color, width = 2) {
@@ -302,8 +314,20 @@
   function graph(parts = {}) { return { kind: "graph", ...parts }; }
   function bars(parts = {}) { return { kind: "bars", ...parts }; }
 
+  function sharedGraph(a,b) {
+    const maxY=Math.max(a.maximum,b.maximum), maxX=Math.max(a.domain,b.domain);
+    for(const v of [a,b]){
+      const sx=v.domain/maxX,sy=v.maximum/maxY;
+      v.curves=v.curves.map(c=>({...c,points:c.points.map(([x,y])=>[x*sx,y*sy])}));
+      v.markerX*=sx;v.markerY*=sy;
+      v.domain=maxX;v.maximum=maxY;
+      v.xLabel=maxX+v.xUnit;
+    }
+  }
+
   add("air-resistance", {
     timeRelevant: true,
+    shareScale:sharedGraph,
     title: "空気抵抗と終端速度", subtitle: "抗力を受ける落下速度と終端速度", lead: "速度に比例する空気抵抗を受ける物体について、速度が一定値へ近づく過程を追います。",
     formula: "m dv/dt = mg − bv\nv(t) = v∞(1−e^(−t/τ))\nv∞ = mg/b,  τ = m/b", focus: "加速度が0になるのは重力と空気抵抗がつり合ったときです。",
     controls: [range("mass", "質量 m", .1, 10, .1, 2, " kg"), range("drag", "抗力係数 b", .1, 8, .1, 1.5, " N·s/m"), range("time", "観察時間", 1, 30, .5, 12, " s")],
@@ -312,7 +336,7 @@
       const terminal = s.mass * G / s.drag, tau = s.mass / s.drag, time = Math.min(s.time,t);
       const velocity = terminal * (1 - Math.exp(-time / tau));
       const distance = terminal * time - terminal * tau * (1 - Math.exp(-time / tau));
-      return { metrics: [metric("終端速度", `${fmt(terminal)} m/s`), metric("時定数", `${fmt(tau)} s`), metric("現在の速度", `${fmt(velocity)} m/s`), metric("落下距離", `${fmt(distance)} m`)], visual: graph({ title: "速度は終端速度へ漸近する", xLabel: "t", yLabel: "v/v∞", curves: [{ color: "#2364aa", points: curve(100, x => 1 - Math.exp(-(x * s.time) / tau)) }, { color: "#dc4c45", dashed: true, points: [[0, 1], [1, 1]] }], markerX: time / s.time, legend: [{ label: "速度", color: "#2364aa" }, { label: "終端速度", color: "#dc4c45" }] }) };
+      return { metrics: [metric("終端速度", `${fmt(terminal)} m/s`), metric("時定数", `${fmt(tau)} s`), metric("現在の速度", `${fmt(velocity)} m/s`), metric("落下距離", `${fmt(distance)} m`)], visual: graph({ title: "落下速度は終端速度に近づく", maximum:terminal*1.1,domain:s.time,xLabel:s.time+" s",xUnit:" s",yLabel:"v (m/s)", curves: [{ color: "#2364aa", points: curve(100, x => (1-Math.exp(-(x*s.time)/tau))/1.1) }, { color:"#dc4c45",dashed:true,points:[[0,1/1.1],[1,1/1.1]] }], markerX:time/s.time,markerY:velocity/(terminal*1.1), legend: [{ label: "速度", color: "#2364aa" }, { label: "終端速度", color: "#dc4c45" }] }) };
     }
   });
 
@@ -573,22 +597,115 @@
     }
   });
 
+  // Water pressure in Pa, temperature in K. IAPWS R14-08(2011), Eqs. 1 and 6,
+  // and SR1-86(1992), Eq. 1. The phase test and the plotted paths use the
+  // same boundaries. Only ice Ih occurs over this pressure range.
+  // https://iapws.org/technical-guidance/release/MeltSub
+  // https://iapws.org/technical-guidance/release/Supp-sat
+  const water = (() => {
+    const tt=273.16, pt=611.657, tc=647.096, pc=22.064e6, atm=101325;
+    function saturation(t) {
+      const x=1-t/tc;
+      return pc*Math.exp(tc/t*(-7.85951783*x+1.84408259*x**1.5-11.7866497*x**3
+        +22.6807411*x**3.5-15.9618719*x**4+1.80122502*x**7.5));
+    }
+    function melt(t) {
+      const x=t/tt;
+      return pt*(1+1195393.37*(1-x**3)+80818.3159*(1-x**25.75)+3338.2686*(1-x**103.75));
+    }
+    function sublime(t) {
+      const x=t/tt;
+      return pt*Math.exp((-21.2144006*x**.00333333333+27.3203819*x**1.20666667
+        -6.10598130*x**1.70333333)/x);
+    }
+    function temperature(fn,p,low,high) {
+      // The two endpoints are ordered by pressure (ice Ih melts at a
+      // lower temperature when pressure increases).
+      for(let k=0;k<38;k++) {
+        const t=(low+high)/2;
+        if(fn(t)<p)low=t;else high=t;
+      }
+      return (low+high)/2-273.15;
+    }
+    const freeze=p=>temperature(melt,p,tt,251.165);
+    const boil=p=>temperature(saturation,p,tt,tc);
+    const sub=p=>temperature(sublime,p,193.15,tt);
+    const logT=Math.log10(pt/atm), logC=Math.log10(pc/atm);
+    let lines;
+    function curves() {
+      const line=(fn,start,end,n)=>Array.from({length:n+1},(_,i)=>{
+        const logP=start+(end-start)*i/n;
+        return [fn(10**logP*atm),logP];
+      });
+      return lines ||= {
+        ice:line(freeze,logT,2.5,45), vapor:line(boil,logT,logC,140), sub:line(sub,-3,logT,24)
+      };
+    }
+    return {pt,pc,tc,atm,freeze,boil,sub,curves,logT,logC};
+  })();
+
+  function drawWater(ctx,w,h,state,phase,pressure) {
+    const l=w<500?45:62,r=w-22,top=63,b=h-51;
+    const X=temp=>l+(temp+80)*(r-l)/530, Y=p=>b-(p+3)*(b-top)/5.5;
+    const size=clamp(w/46,12,17);
+    const {ice,vapor,sub}=water.curves();
+    const path=(points,color,fill=false)=>{
+      ctx.beginPath();
+      points.forEach(([x,y],i)=>i?ctx.lineTo(X(x),Y(y)):ctx.moveTo(X(x),Y(y)));
+      if(fill){ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+      else{ctx.strokeStyle=color;ctx.lineWidth=2.6;ctx.stroke()}
+    };
+    ctx.fillStyle="#f5efff";ctx.fillRect(l,top,r-l,b-top);
+    path([[-80,-3],...sub,...ice,[-80,2.5]],"#dbeafe",true);
+    path([...vapor,[water.tc-273.15,2.5],...ice.slice().reverse()],"#ccf2e6",true);
+    ctx.fillStyle="#fde6cd";ctx.fillRect(X(water.tc-273.15),top,r-X(water.tc-273.15),Y(water.logC)-top);
+    for(const k of [-3,-2,-1,0,1,2]){
+      segment(ctx,l,Y(k),r,Y(k),"#a5b4c5",.7);
+      label(ctx,String(10**k),l-5,Y(k),"#36475f",size-1,"right");
+    }
+    for(const t of (w<480?[-80,0,100,200,300,400]:[-80,0,100,200,300,400,450])){
+      segment(ctx,X(t),top,X(t),b,"#a5b4c5",.6);
+      label(ctx,String(t),X(t),b+14,"#36475f",size-1,"center");
+    }
+    ctx.strokeStyle="#64748b";ctx.lineWidth=1;ctx.strokeRect(l,top,r-l,b-top);
+    path(sub,"#7c3aed");path(ice,"#2364aa");path(vapor,"#c24136");
+    label(ctx,"固体",X(-42),Y(.75),"#124587",size,"center");
+    label(ctx,"液体",X(78),Y(1.23),"#006451",size,"center");
+    label(ctx,"気体",X(276),Y(-1.22),"#60309b",size,"center");
+    label(ctx,"圧力（atm・対数目盛）",l,top-14,"#36475f",size-1);
+    label(ctx,"温度（℃）",(l+r)/2,h-10,"#36475f",size,"center");
+    dot(ctx,X(.01),Y(water.logT),5,"#c6710b");
+    label(ctx,"三重点",X(.01)+8,Y(water.logT)+13,"#92400e",size-1);
+    dot(ctx,X(water.tc-273.15),Y(water.logC),5,"#b13224");
+    label(ctx,"臨界点",X(water.tc-273.15)+1,Y(water.logC)+16,"#902a14",size-1);
+    const x=X(state.temperature),y=Y(state.logPressure);
+    ctx.save();ctx.setLineDash([5,4]);segment(ctx,l,y,x,y,"#253957",1.6);segment(ctx,x,y,x,b,"#253957",1.6);ctx.restore();
+    dot(ctx,x,y,14,"#162c4e30",null);dot(ctx,x,y,8,"#11243b");
+    label(ctx,state.temperature+" ℃　"+fmt(pressure,4)+" atm　"+phase,w/2,21,"#192b45",size+2,"center");
+  }
+
   add("phase-diagram", {
-    title: "相図と相変化", subtitle: "温度・圧力と物質の状態", lead: "水を簡略化した相図上で温度と圧力を動かし、相境界をまたぐ変化を調べます。",
-    formula: "相境界では2相の化学ポテンシャルが等しい\n三重点：3相が共存\n臨界点より上：超臨界流体", focus: "圧力を変えると沸点・融点が変わり、低圧では液体が存在できません。",
-    controls: [range("temperature", "温度", -80, 450, 5, 25, " ℃"), range("logPressure", "圧力 log₁₀(P/atm)", -3, 2.5, .1, 0, "" )],
+    still:true,
+    title:"相図と相変化",subtitle:"水の温度と圧力による状態の違い",
+    lead:"温度と圧力を変え、黒い点がどの境界を越えると水の状態が変わるかを追います。",
+    formula:"横軸は温度、縦軸は圧力の対数目盛。\n三重点では固体・液体・気体が共存します。\n臨界温度と臨界圧力をともに超えると超臨界流体になります。",
+    focus:"1 atm で温度を変え、次に三重点より低い圧力で試すと、液体を経るかどうかを比べられます。",
+    controls:[range("temperature","温度",-80,450,.1,25," ℃"),range("logPressure","圧力 log₁₀(P/atm)",-3,2.5,.1,0,"")],
+    compareFocus:(_s,before,after)=>before[1].value===after[1].value?null:"状態",
     calc(s) {
-      const pressure = 10 ** s.logPressure, tripleP = .006, criticalP = 218, criticalT = 374;
-      const boilK = 373.15 / (1 - (8.314 * 373.15 / 40650) * Math.log(Math.max(pressure, .0001))), boil = boilK - 273.15;
-      const melt = -.0074 * (pressure - 1);
+      const pressure=10**s.logPressure,p=pressure*water.atm,t=s.temperature;
+      const metrics=[metric("圧力",fmt(pressure,4)+" atm")];
       let phase;
-      if (s.temperature >= criticalT && pressure >= criticalP) phase = "超臨界流体";
-      else if (pressure < tripleP) phase = s.temperature < -35 + 18 * Math.log10(pressure / .001) ? "固体" : "気体";
-      else if (s.temperature < melt) phase = "固体";
-      else if (s.temperature < boil) phase = "液体";
-      else phase = "気体";
-      const px = clamp((s.temperature + 80) / 530, .04, .96), py = 1 - clamp((s.logPressure + 3) / 5.5, .05, .95);
-      return { metrics: [metric("圧力", `${fmt(pressure)} atm`), metric("状態", phase), metric("推定沸点", `${fmt(boil, 1)} ℃`), metric("推定融点", `${fmt(melt, 2)} ℃`)], visual: diagram({ title: "水の簡略相図（対数圧力）", regions: [{ x: .08, y: .12, w: .84, h: .76, color: "rgba(219,234,254,.22)" }], polylines: [{ points: [[.09,.72],[.24,.59],[.4,.51],[.55,.42],[.72,.25]], color: "#dc4c45", width: 3 }, { points: [[.24,.59],[.23,.18]], color: "#2364aa", width: 3 }, { points: [[.24,.59],[.13,.82]], color: "#7c3aed", width: 3 }], circles: [{ x: .08 + .84 * px, y: .12 + .76 * py, r: 9, color: "#111827" }, { x: .24, y: .59, r: 7, color: "#f59e0b" }, { x: .72, y: .25, r: 7, color: "#dc4c45" }], texts: [{ text: "固体", x: .18, y: .3, color: "#2364aa" }, { text: "液体", x: .45, y: .37, color: "#087f5b" }, { text: "気体", x: .64, y: .7, color: "#7c3aed" }, { text: "三重点", x: .28, y: .64, color: "#b45309" }, { text: "臨界点", x: .76, y: .2, color: "#c2413b" }] }) };
+      if(p<water.pt){
+        const temp=water.sub(p);
+        phase=t<temp?"固体":"気体";
+        metrics.push(metric("状態",phase),metric("昇華温度",fmt(temp,2)+" ℃"));
+      }else{
+        const melt=water.freeze(p),boil=p<water.pc?water.boil(p):null;
+        phase=t<melt?"固体":boil!==null?(t<boil?"液体":"気体"):t+273.15>water.tc?"超臨界流体":"液体";
+        metrics.push(metric("状態",phase),metric("沸点",boil===null?"なし":fmt(boil,2)+" ℃"),metric("融点",melt.toFixed(3)+" ℃"));
+      }
+      return {metrics,visual:{draw:(ctx,w,h)=>drawWater(ctx,w,h,s,phase,pressure)}};
     }
   });
 
@@ -634,6 +751,13 @@
   });
 
   add("entropy-process", {
+    still:true,
+    compareFocus:()=>"全体 ΔS",
+    shareScale(a,b) {
+      const limit=Math.max(a.max,b.max);
+      a.max=b.max=limit;
+      b.reference=a.bars.map(item=>item.value);
+    },
     title: "エントロピーと不可逆過程", subtitle: "熱平衡へ向かう自発変化", lead: "異なる温度の2物体を接触させ、全エントロピー変化を計算します。",
     formula: "Tf = (m₁T₁+m₂T₂)/(m₁+m₂)\nΔS = mc ln(Tf/Ti)\nΔS全体 > 0", focus: "高温側のエントロピーは減っても、低温側の増加が上回ります。",
     controls: [range("m1", "高温物体の質量", .1, 5, .1, 1, " kg"), range("t1", "高温側 T₁", 320, 700, 10, 500, " K"), range("m2", "低温物体の質量", .1, 5, .1, 1, " kg"), range("t2", "低温側 T₂", 200, 310, 5, 280, " K"), range("heatCapacity", "比熱 c", 100, 2000, 50, 500, " J/(kg·K)")],
@@ -694,25 +818,92 @@
     }
   });
 
+  // Orient the prism for minimum deviation at the selected wavelength.
+  // All colours enter along the same ray. Refract at *both* faces for
+  // the other wavelengths so that they share the actual incidence angle.
+  function prismRays(s) {
+    const half=rad(s.apex)/2;
+    const index=nm=>1.5046+.0042*s.dispersion/(nm/1000)**2;
+    const inc=Math.asin(index(s.wavelength)*Math.sin(half));
+    const ray=nm=>{
+      const n=index(nm);
+      const inside=half-Math.asin(Math.sin(inc)/n);
+      const out=Math.asin(n*Math.sin(half+inside))-half;
+      return {nm,n,inside,out,delta:deg(out+inc-half)};
+    };
+    const spectrum=[400,425,460,500,530,550,580,600,620,650,700].map(ray);
+    return {half,inc,spectrum,chosen:ray(s.wavelength)};
+  }
+
+  function drawPrism(ctx,w,h,model) {
+    const {half,inc,spectrum,chosen}=model;
+    const colour=nm=>nm<450?"#aa83ff":nm<500?"#4e9aff":nm<520?"#1acbd1":nm<570?"#21db85":
+      nm<590?"#ffdf45":nm<630?"#ff9d38":"#ff5252";
+    const textSize=clamp(w/39,13,19);
+    const cx=w*.47, tan=Math.tan(half),height=Math.min(h*.46,w*.21/tan);
+    const tip=h*.387-height*.5;
+    const entryY=tip+height*.53,entryX=cx-(entryY-tip)*tan;
+    const inSlope=Math.tan(inc-half);
+    const start=Math.max(.05*w,entryX-(.59*h-entryY)/inSlope);
+    ctx.fillStyle="#102136";ctx.fillRect(0,0,w,h*.68);
+    ctx.beginPath();ctx.moveTo(cx,tip);ctx.lineTo(cx-height*tan,tip+height);
+    ctx.lineTo(cx+height*tan,tip+height);ctx.closePath();ctx.fillStyle="#294761";ctx.fill();
+    ctx.strokeStyle="#b6d9ec";ctx.lineWidth=2.2;ctx.stroke();
+    arrow(ctx,start,entryY+(entryX-start)*inSlope,entryX,entryY,"#f8fbff",3);
+    label(ctx,"白色光",start,entryY+(entryX-start)*inSlope+16,"#e1ebfd",textSize-1);
+    const path=(ray,accent)=>{
+      const slope=Math.tan(ray.inside), outSlope=Math.tan(ray.out);
+      const exitX=entryX+2*(cx-entryX)/(1-slope*tan);
+      const exitY=entryY+slope*(exitX-entryX);
+      const end=Math.min(.96*w,exitX+(.62*h-exitY)/outSlope);
+      const ink=colour(ray.nm);
+      segment(ctx,entryX,entryY,exitX,exitY,ink,accent?3:1.4);
+      if(accent) arrow(ctx,exitX,exitY,end,exitY+(end-exitX)*outSlope,ink,3.5);
+      else segment(ctx,exitX,exitY,end,exitY+(end-exitX)*outSlope,ink,1.5);
+    };
+    spectrum.forEach(ray=>path(ray,false));path(chosen,true);
+    label(ctx,chosen.nm+" nm",w*.05,h*.08,colour(chosen.nm),textSize+3);
+    label(ctx,"最小偏角 "+fmt(chosen.delta,2)+"°",w*.95,h*.08,"#f4f8ff",textSize+1,"right");
+    label(ctx,fmt(deg(half)*2,1)+"°",cx,tip+height*.77,"#e3f2ff",textSize-1,"center");
+    const l=w*.09,r=w*.91,lo=spectrum.at(-1).delta,hi=spectrum[0].delta;
+    const fraction=ray=>clamp((ray.delta-lo)/(hi-lo),0,1);
+    const fill=ctx.createLinearGradient(l,0,r,0);
+    for(const ray of spectrum)fill.addColorStop(fraction(ray),colour(ray.nm));
+    ctx.fillStyle=fill;ctx.fillRect(l,h*.813,r-l,h*.071);
+    const pos=l+(r-l)*fraction(chosen);
+    ctx.strokeStyle="#0f2237";ctx.lineWidth=3;ctx.strokeRect(pos-4,h*.801,8,h*.098);
+    ctx.beginPath();ctx.moveTo(pos,h*.805);ctx.lineTo(pos-8,h*.771);ctx.lineTo(pos+8,h*.771);ctx.closePath();
+    ctx.fillStyle="#102136";ctx.fill();
+    label(ctx,"出射光の偏角差を拡大　"+fmt(hi-lo,2)+"°",w*.5,h*.729,"#193651",textSize,"center");
+    label(ctx,"赤 700 nm",l,h*.94,"#ae2a20",textSize);
+    label(ctx,"紫 400 nm",r,h*.94,"#6537a5",textSize,"right");
+  }
+
   add("prism-dispersion", {
-    title: "プリズムと光の分散", subtitle: "波長による屈折率と偏角の違い", lead: "透明物質の屈折率が波長によって異なるため、白色光が色ごとに分かれる様子を調べます。",
-    formula: "n(λ) ≈ A + B/λ²\n最小偏角 δ = 2sin⁻¹(n sin(Ap/2)) − Ap", focus: "一般に短波長の紫ほど屈折率が大きく、偏角も大きくなります。",
-    controls: [range("apex", "プリズム頂角", 20, 70, 1, 45, "°"), range("wavelength", "注目する波長", 400, 700, 5, 550, " nm"), range("dispersion", "分散の強さ", .5, 2, .1, 1, "")],
+    still:true,
+    title:"プリズムと光の分散",subtitle:"波長による屈折率と偏角の違い",
+    lead:"注目する波長で偏角が最小になる向きから白色光を入れます。下の帯で色ごとの偏角の差を拡大して比べます。",
+    formula:"n(λ) ≈ A + B/λ²\n最小偏角 δ = 2sin⁻¹(n sin(Ap/2)) − Ap",
+    focus:"帯の左から右に向かって偏角が大きくなります。枠は注目する波長です。波長を選び直すと入射角も変わります。",
+    controls:[range("apex","プリズム頂角",20,70,1,45,"°"),range("wavelength","注目する波長",400,700,5,550," nm"),range("dispersion","分散の強さ",.5,2,.1,1,"")],
+    compareFocus:()=>"最小偏角",
     calc(s) {
-      const lambda = s.wavelength / 1000, n = 1.5046 + .0042 * s.dispersion / (lambda ** 2), apex = rad(s.apex);
-      const delta = 2 * Math.asin(clamp(n * Math.sin(apex / 2), -1, 1)) - apex;
-      const colors = [["#7c3aed",400],["#2563eb",460],["#10b981",530],["#facc15",580],["#f97316",620],["#dc2626",700]];
-      const rays = colors.map(([color, wavelength], index) => { const l = wavelength / 1000, ni = 1.5046 + .0042 * s.dispersion / l ** 2, d = 2 * Math.asin(clamp(ni * Math.sin(apex / 2),-1,1)) - apex; return { points: [[.55,.5],[.88,.5 + .22 * deg(d) / 40]], color, width: 3 }; });
-      return { metrics: [metric("屈折率 n", fmt(n, 4)), metric("最小偏角", `${fmt(deg(delta), 2)}°`), metric("注目波長", `${s.wavelength} nm`), metric("色域", s.wavelength < 450 ? "紫" : s.wavelength < 500 ? "青" : s.wavelength < 570 ? "緑" : s.wavelength < 590 ? "黄" : s.wavelength < 630 ? "橙" : "赤")], visual: diagram({ title: "白色光を波長ごとに分離", polylines: [{ points: [[.38,.2],[.58,.75],[.72,.2]], closed: true, color: "#667085", fill: "rgba(219,234,254,.45)", width: 4 }, { points: [[.08,.5],[.48,.5]], color: "#344054", width: 6 }, ...rays, {points:[[.55,.5],[.88,.5+.22*deg(delta)/40]],color:"#17202a",width:1.5,dashed:true}], texts: [{ text: "白色光", x: .18, y: .44 }, { text: "紫", x: .9, y: rays[0].points[1][1], color: "#7c3aed" }, { text: "赤", x: .9, y: rays.at(-1).points[1][1], color: "#dc2626" }] }) };
+      const rays=prismRays(s);
+      return {metrics:[metric("屈折率 n",fmt(rays.chosen.n,4)),metric("最小偏角",fmt(rays.chosen.delta,2)+"°"),
+        metric("注目波長",s.wavelength+" nm"),metric("色域",s.wavelength<450?"紫":s.wavelength<500?"青":s.wavelength<570?"緑":s.wavelength<590?"黄":s.wavelength<630?"橙":"赤"),
+        metric("赤と紫の偏角差",fmt(rays.spectrum[0].delta-rays.spectrum.at(-1).delta,2)+"°")],
+        visual:{draw:(ctx,w,h)=>drawPrism(ctx,w,h,rays)}};
     }
   });
 
   add("polarization", {
+    still:true,
     title: "光の偏光", subtitle: "偏光板とマリュスの法則", lead: "偏光板と検光子の透過軸の角度を変え、透過光強度を測ります。",
     formula: "I = I₀ cos²θ\nE = E₀ cosθ", focus: "2枚の透過軸が直交すると理想的には光が透過しません。",
     controls: [range("intensity", "入射光強度 I₀", 10, 100, 5, 80, "%"), range("angle", "偏光板間の角度 θ", 0, 180, 1, 45, "°")],
     calc(s) {
-      const transmission = Math.cos(rad(s.angle)) ** 2, intensity = s.intensity * transmission, amplitude = Math.cos(rad(s.angle));
+      const amplitude=s.angle===90?0:Math.cos(rad(s.angle)), transmission=amplitude**2;
+      const intensity=s.intensity*transmission;
       const axis2 = rad(s.angle), dx = .13 * Math.sin(axis2), dy = .18 * Math.cos(axis2);
       return { metrics: [metric("透過率", `${fmt(transmission * 100, 1)} %`), metric("透過光強度", `${fmt(intensity, 1)} %`), metric("電場振幅比", fmt(amplitude)), metric("検光子角", `${s.angle}°`)], visual: diagram({ title: "透過軸への射影が振幅を決める", rects: [{ x: .28, y: .23, w: .05, h: .54, fill: "rgba(35,100,170,.18)" }, { x: .65, y: .23, w: .05, h: .54, fill: "rgba(124,58,237,.18)", stroke: "#7c3aed" }], polylines: [{ points: Array.from({length:70},(_,i)=>{const x=.06+i/69*.2;return [x,.5+.13*Math.sqrt(s.intensity/100)*Math.sin(i/69*TAU*4)];}), color: "#f59e0b", width: 2 }, { points: Array.from({length:70},(_,i)=>{const x=.72+i/69*.22;return [x,.5+.13*Math.sqrt(s.intensity/100)*amplitude*Math.sin(i/69*TAU*4)];}), color: "#2364aa", width: 2 }], lines: [{ a: [.305,.3], b: [.305,.7], color: "#2364aa", width: 4 }, { a: [.675-dx,.5+dy], b: [.675+dx,.5-dy], color: "#7c3aed", width: 4 }], arrows: [{ a: [.34,.5], b: [.62,.5], color: "#f59e0b" }], texts: [{ text: "偏光板", x: .305, y: .84, color: "#2364aa" }, { text: "検光子", x: .675, y: .84, color: "#7c3aed" }, { text: `${fmt(intensity,1)}%`, x: .84, y: .28, color: "#087f5b", size: 18 }] }) };
     }
@@ -730,14 +921,22 @@
   });
 
   add("forced-resonance", {
+    still:true,shareScale:sharedGraph,
     title: "強制振動と共振", subtitle: "共振曲線・減衰・位相差", lead: "外力の振動数を固有振動数の前後で変え、定常振幅と位相差を調べます。",
     formula: "A = (F₀/m)/√((ω₀²−ω²)²+(2ζω₀ω)²)\ntanφ = 2ζω₀ω/(ω₀²−ω²)", focus: "減衰が小さいほど共振曲線は高く鋭くなります。",
-    controls: [range("natural", "固有振動数 f₀", .5, 10, .1, 3, " Hz"), range("drive", "外力の振動数 f", .1, 15, .1, 3, " Hz"), range("damping", "減衰比 ζ", .02, .8, .02, .15, ""), range("force", "F₀/m", .1, 20, .1, 5, " m/s²")],
+    controls: [range("natural", "固有振動数 f₀", .5, 10, .1, 3, " Hz"), range("drive", "外力の振動数 f", .1, 15, .1, 3, " Hz"), range("damping", "減衰比 ζ", .02, .8, .01, .15, ""), range("force", "F₀/m", .1, 20, .1, 5, " m/s²")],
     calc(s) {
       const w0 = TAU*s.natural, w=TAU*s.drive, denominator=Math.hypot(w0*w0-w*w,2*s.damping*w0*w), amplitude=s.force/denominator, phase=Math.atan2(2*s.damping*w0*w,w0*w0-w*w);
-      const maxF=Math.max(15,s.natural*3), response=x=>{const ww=TAU*x*maxF;return s.force/Math.hypot(w0*w0-ww*ww,2*s.damping*w0*ww);};
-      const samples=Array.from({length:121},(_,i)=>response(i/120)), max=Math.max(...samples,1e-9)*20/s.force;
-      return { metrics: [metric("定常振幅", `${fmt(amplitude)} m`), metric("位相差", `${fmt(deg(phase),1)}°`), metric("振動数比 f/f₀", fmt(s.drive/s.natural)), metric("共振の鋭さ Q", fmt(1/(2*s.damping)))], visual: graph({title:"振幅の周波数応答",xLabel:"f (0–"+fmt(maxF)+" Hz)",yLabel:"A (m)",curves:[{color:"#7c3aed",points:samples.map((value,i)=>[i/120,value/max])}],markerX:clamp(s.drive/maxF,0,1),legend:[{label:"縦軸上端 "+fmt(max)+" m",color:"#7c3aed"}]}) };
+      // Include the analytic maximum and the selected frequency, even
+      // when a narrow resonance would fall between regular samples.
+      const response=f=>{const ww=TAU*f;return s.force/Math.hypot(w0*w0-ww*ww,2*s.damping*w0*ww);};
+      const peak=s.natural*Math.sqrt(Math.max(0,1-2*s.damping**2)), maximum=response(peak)*1.12;
+      const samples=[...Array.from({length:401},(_,i)=>15*i/400),s.drive,peak].sort((a,b)=>a-b);
+      return {metrics:[metric("定常振幅",fmt(amplitude,5)+" m"),metric("位相差",fmt(deg(phase),1)+"°"),
+        metric("振動数比 f/f₀",fmt(s.drive/s.natural)),metric("共振の鋭さ Q",fmt(1/(2*s.damping)))],
+        visual:graph({title:"外力の振動数と定常振幅",xLabel:"15 Hz",xUnit:" Hz",yLabel:"A (m)",maximum,domain:15,
+          curves:[{color:"#7c3aed",points:samples.map(f=>[f/15,response(f)/maximum])}],
+          markerX:s.drive/15,markerY:amplitude/maximum,legend:[{label:fmt(s.drive,1)+" Hz　"+fmt(amplitude,5)+" m",color:"#b13328"}]})};
     }
   });
 
@@ -915,6 +1114,7 @@
 
   add("cyclotron", {
     timeRelevant: true,
+    shareScale(a,b){a.span=b.span=Math.max(a.span,b.span);},
     title:"サイクロトロン",subtitle:"高周波加速とらせん状軌道",lead:"荷電粒子がD形電極のすき間を通るたびに加速され、軌道半径が広がる様子を追います。",
     formula:"f = qB/(2πm)\nr = mv/(qB)\nKmax = q²B²R²/(2m)",focus:"入射直後の最大16半周をスロー表示します。電極半径での速度が光速の1割を超える条件では、古典式による最大値の表示を止めます。",
     controls:[range("mass","粒子質量",1,20,.5,2," u"),range("charge","電荷数",1,3,1,1," e"),range("field","磁束密度 B",.1,3,.1,1," T"),range("radius","電極半径 R",.1,2,.1,.6," m"),range("gapVoltage","すき間電圧",100,10000,100,1000," V")],
@@ -928,14 +1128,20 @@
       const classical=vmax<=.1*C && maxPasses>=1;
       const outside=maxPasses<1?"初回の半周前に電極外":"非相対論近似の範囲外";
       const passes=Math.min(maxPasses,t*frequency/8e6);
-      const visual={draw(ctx,w,h){
-        const viewW=w-116, cx=viewW*.5, cy=h*.49, size=Math.min(viewW*.39,(h-100)*.46);
-        const fieldWidth=.035*2**Math.max(0,Math.ceil(Math.log2(2*firstRadius*Math.sqrt(maxPasses)/.035)));
+      const visual={span:Math.max(.004,firstRadius*Math.max(2.1,Math.sqrt(Math.ceil(maxPasses))*1.32)),draw(ctx,w,h){
+        const viewW=w-116, cx=viewW*.5, cy=h*.51, size=Math.min(viewW*.42,(h-100)*.42);
+        const fieldWidth=visual.span;
         const scale=size/fieldWidth;
         const electrodeRadius=Math.min(s.radius*scale,Math.hypot(w,h));
         ctx.save();ctx.beginPath();ctx.rect(8,42,viewW-16,h-98);ctx.clip();
         ctx.fillStyle="#e8eff6";ctx.beginPath();ctx.arc(cx,cy,electrodeRadius,0,TAU);ctx.fill();
         segment(ctx,cx,42,cx,h-52,"#fff",5);
+        // Preview only the first arc inside the electrodes, even at t = 0.
+        const startRadius=firstRadius*scale;
+        ctx.save();ctx.strokeStyle="#587595";ctx.setLineDash([5,4]);ctx.lineWidth=2.4;
+        ctx.beginPath();
+        ctx.arc(cx,cy-startRadius,startRadius,Math.PI/2,Math.PI/2-Math.PI*Math.min(1,maxPasses),true);
+        ctx.stroke();ctx.restore();
         let gapY=cy, px=cx, py=cy;
         ctx.strokeStyle="#7c3aed";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(px,py);
         for(let pass=0;pass<Math.ceil(passes);pass++){
@@ -957,11 +1163,13 @@
         segment(ctx,x,y,x+radius,y,"#c2413b",3);
         label(ctx,"R "+fmt(s.radius)+" m",x,y+46,"#344054",12,"center");
         label(ctx,"全体  q = +"+s.charge+"e",x,y-44,"#344054",11,"center");
+        label(ctx,"破線は最初の軌道",x,y+77,"#435f80",11,"center");
+        label(ctx,"半径 "+fmt(100*firstRadius,2)+" cm",x,y+97,"#294570",12,"center");
         segment(ctx,cx-size*.25,h-42,cx+size*.25,h-42,"#087f5b",3);
         label(ctx,"入射直後の軌道　表示1秒＝62.5 ns",w*.5,24,"#344054",15,"center");
         label(ctx,"緑の目盛り "+fmt(fieldWidth*50)+" cm",cx,h-24,"#475467",12,"center");
       }};
-      return {metrics:[metric("高周波周波数",fmt(frequency)+" Hz"),metric("最大速度",classical?fmt(vmax)+" m/s":outside),
+      return {metrics:[metric("加速電圧の振動数",fmt(frequency)+" Hz"),metric("最大速度",classical?fmt(vmax)+" m/s":outside),
         metric("最大運動E",classical?fmt(energy/E/1e6)+" MeV":outside),metric("概算周回数",classical?fmt(turns):outside),metric("最初の半径",fmt(firstRadius*100)+" cm"),metric("粒子の経過時間",fmt(passes/(2*frequency)*1e9)+" ns")],visual};}
   });
 
@@ -1053,7 +1261,7 @@
   });
 
   add("fission-chain-reaction", {
-    timeRelevant: true,
+    timeRelevant: true,shareScale:sharedGraph,
     title:"核分裂連鎖反応",subtitle:"中性子増倍率と臨界",lead:"1世代の中性子が次世代に何個の核分裂を起こすかを増倍率kで表します。",
     formula:"Nₙ = N₀kⁿ\nk<1：未臨界, k=1：臨界, k>1：超臨界",focus:"制御棒は余分な中性子を吸収し、実効増倍率を1付近に保ちます。",
     controls:[range("initial","初期中性子数 N₀",1,20,1,4," 個"),range("factor","増倍率 k",.3,1.6,.05,1,""),range("generations","世代数",1,20,1,10," 世代")],
@@ -1073,7 +1281,7 @@
         metrics:[metric("現在世代",String(g)),metric("現在の中性子数",fmt(current)),metric("累積反応の目安",fmt(total)),metric("状態",state)],
         visual: graph({
           title: state+"　世代ごとの中性子数",
-          xLabel: s.generations+" 世代", yLabel: "個数",
+          xLabel:s.generations+" 世代",xUnit:" 世代",domain:s.generations,yLabel:"個数",
           curves: [{color,points}], maximum,
           markerX:g/s.generations, markerY:current/maximum,
           legend:[{label:"第"+g+"世代　"+fmt(current)+" 個（平均）",color}]
@@ -1291,7 +1499,7 @@
     scenario.mount?.({root,inputs,state,render});
     updateOutputs(); reset();
     if (scenario.autoplay && !matchMedia("(prefers-reduced-motion: reduce)").matches) playButton.click();
-    requestAnimationFrame(animate);
+    if (!scenario.still) requestAnimationFrame(animate);
   }
 
   launch();
