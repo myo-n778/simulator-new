@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="lab.css">
   <script defer src="model.js"></script>
   <script defer src="draw.js"></script>
+  <script defer src="reading.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -31,14 +32,20 @@
 <main>
   <header class="heading">
     <div class="row modes" role="group" aria-label="モード">
-      <button id="task" aria-pressed="true">課題に挑戦</button>
+      <button id="task" aria-pressed="true">配線から</button>
+      <button id="wired" aria-pressed="false">配線済み</button>
       <button id="free" aria-pressed="false">自由制作</button>
+      <button id="practice" aria-haspopup="dialog">目盛り練習</button>
     </div>
     <h1 id="question">豆電球 A を流れる電流を測ろう</h1>
     <button id="how" class="subtle"><span aria-hidden="true">?</span> 使い方</button>
   </header>
   <div class="workspace">
     <section id="lab" aria-label="配線台">
+      <div id="cableTip">
+        <svg viewBox="0 0 32 26" aria-hidden="true"><path d="M5 18V9a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v9" stroke="currentColor" fill="none" stroke-width="3"/><circle cx="5" cy="19" r="4"/><circle cx="27" cy="19" r="4"/></svg>
+        <div><span><b>計器を押して</b>配線台に置きます。</span><span><b>導線は押すと</b>外れます。</span></div>
+      </div>
       <div class="toolbar row">
         <div id="state"><i></i> <span id="stateText">配線中</span></div>
         <button id="undo" title="元に戻す" aria-label="元に戻す"><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v2"/></svg><span>戻す</span></button>
@@ -88,7 +95,10 @@
         <p>端子どうしをつなぐと導線ができます。部品は指やマウスで動かせます。</p>
       </div>
       <section id="gauges" aria-label="計器">
-        <div class="row sectionLabel"><h2>計器を置く</h2><button id="lens" title="3種類の目盛りを並べて見る">目盛りを拡大</button></div>
+        <div class="row sectionLabel">
+          <label class="toggle"><input type="checkbox" id="showValues" checked>測定値を表示</label>
+          <button id="lens" aria-haspopup="dialog" title="3つの目盛りを見比べる">目盛りを拡大</button>
+        </div>
         <div class="kits">
           <div class="kit amp">
             <button class="take" id="addM" data-pick="amp" aria-label="電流計を置く">
@@ -117,7 +127,8 @@
   </section>
   <details class="notes">
     <summary>この実験のしくみと計算の前提</summary>
-    <p>電流計は 5 A・500 mA・50 mA、電圧計は 300 V・15 V・3 V の−端子を使えます。教材では、使う端子に合わせて文字盤の目盛りを切り替えます。配線前は最大の範囲を表示します。</p>
+    <p>電流計は 5 A・500 mA・50 mA、電圧計は 300 V・15 V・3 V の−端子を使えます。文字盤の3段は同じ針で読みます。つないだ−端子の値が、その段の右端の値です。</p>
+    <p>導線の色は、つないだ計器の端子の縁と同じです。計器どうしを結ぶ導線は両端で色が変わります。色は電流の向きや強さを表しません。</p>
     <p>電池は電圧が一定の電源、豆電球は抵抗値が一定の抵抗として計算します。導線と電流計の抵抗は 0 Ω、電圧計の抵抗は無限大とします。電圧計には電流が流れません。</p>
     <p>光の強さは電力 P = VI に応じた目安です。導線の光の動きは電流の向きと大小を示します。電子の移動速度とは異なります。電流の分かれ方が決まらない導線の輪には動きを付けません。</p>
     <p>電源や点灯回路の一部をショートさせた場合、測定範囲を超えた場合、または計器の極性が逆の場合は、この教材のスイッチを自動で切ります。警告中は直前の状態を示します。</p>
@@ -126,24 +137,57 @@
 <dialog id="help" aria-labelledby="helpTitle">
   <h2 id="helpTitle">配線のしかた</h2>
   <ol>
-    <li>課題の豆電球には、金色の印が付きます。使う計器を押して置きます。位置はドラッグで変えられます。</li>
+    <li>「配線から」は導線がない状態で始まります。「配線済み」では電池と豆電球がつながっています。「自由制作」では、部品の配置から始められます。</li>
+    <li>金色の印が付いた豆電球が測定の対象です。使う計器を押して置きます。位置はドラッグで変えられます。</li>
     <li><b>導線を外す</b>ときは線を押します。間違えたときは「戻す」で元に戻せます。</li>
     <li><b>丸い端子を2つ</b>順に押すか、端子から端子までドラッグしてつなぎます。1つの端子に複数の導線をつなげられます。交差しただけの線はつながりません。</li>
     <li>計器の赤い＋端子と、黒い−端子3つのうち1つを使います。黒い端子の表示が最大目盛です。つないだ−端子から別の−端子へドラッグすると差し替えられます。2つを順に押しても同じです。</li>
-    <li>「目盛りを拡大」で、3つの−端子のどの目盛りを読めばよいかを確認できます。</li>
+    <li>「測定値を表示」のチェックを外すと、数値と正しい段の強調が消えます。通電してから「目盛りを拡大」で、この回路の針を読む練習ができます。</li>
+    <li>「目盛り練習」では、配線を変えずに練習用の問題を解けます。段を選び、針の示す値を単位に合わせて入力しましょう。</li>
     <li>計器の＋と−、最大目盛を確かめ、「スイッチを入れる」を押します。配線を変えると自動で切れます。</li>
   </ol>
   <p>「配線一覧」からも端子を選んだり、導線を外したりできます。キーボードでは Tab で選び、Enter で決定、矢印キーで部品を動かします。</p>
   <button data-close>実験に戻る</button>
 </dialog>
 <dialog id="scaleView" aria-labelledby="scaleTitle">
-  <h2 id="scaleTitle">計器の目盛り</h2>
-  <div class="row" role="group" aria-label="拡大する計器">
-    <button id="showM">電流計</button><button id="showV">電圧計</button>
+  <div class="scaleHead">
+    <h2 id="scaleTitle">計器の目盛り</h2>
+    <div class="row" role="group" aria-label="拡大する計器">
+      <button id="showM">電流計</button><button id="showV">電圧計</button>
+    </div>
+    <button id="closeDial" aria-label="目盛りを閉じる">×</button>
   </div>
-  <svg id="bigDial" viewBox="0 0 660 409" role="img"></svg>
-  <p id="scaleCaption"></p>
-  <p id="scaleNote"></p>
+  <div class="dialLayout">
+    <svg id="bigDial" viewBox="0 0 660 409" role="img"></svg>
+    <section class="reader" aria-label="目盛りの読み方">
+      <p id="scaleCaption"></p>
+      <p id="scaleNote"></p>
+      <form id="readQuiz" hidden autocomplete="off">
+        <fieldset>
+          <legend>① どの目盛りを読みますか？</legend>
+          <div id="rowChoices">
+            <button type="button" data-row="1">外側</button>
+            <button type="button" data-row="2">中央</button>
+            <button type="button" data-row="3">内側</button>
+          </div>
+        </fieldset>
+        <label for="answer">② 針の示す値は？</label>
+        <div class="valueLine">
+          <input id="answer" type="text" inputmode="decimal" maxlength="12" aria-describedby="answerUnit" placeholder="数値を入力">
+          <span id="answerUnit"></span>
+          <button id="checkAnswer" type="submit">答え合わせ</button>
+        </div>
+        <div id="readFeedback" role="status" aria-live="polite" aria-atomic="true">
+          <strong id="judge"></strong><p id="readReason"></p>
+        </div>
+        <div class="readActions">
+          <button type="button" id="reveal">答えを見る</button>
+          <button type="button" id="newProblem">次の問題 →</button>
+        </div>
+      </form>
+      <button id="tryReading">この針で練習</button>
+    </section>
+  </div>
   <button data-close>実験に戻る</button>
 </dialog>
 <dialog id="leads" aria-labelledby="leadTitle">

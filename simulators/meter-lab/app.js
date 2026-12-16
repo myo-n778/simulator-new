@@ -8,7 +8,8 @@
   for (const name of layouts) for(const id of M.circuits[name].bulbs)
     for(const meter of ["M","V"]) tasks.push({name,id,meter});
   const sessions={}, passed=new Set();
-  let active, taskName="single", start="", selected="", result=null, code="", instruction=null;
+  let active, taskName="single", prewired=query.get("start")==="wired";
+  let start="", selected="", result=null, code="", instruction=null, practiceOpen=false;
   let angles={}, gesture=null, hints=0, faultTimer=0, stagedUpdate=0;
   const data=()=>active.board;
   const onTask=()=>data().name!=="free";
@@ -18,6 +19,13 @@
   const matter=id=>id==="M"?"電流":"電圧";
   const key=()=>data().name+active.target+active.goal;
   const live=()=>!!result && !result.fault;
+  const showValues=()=>$("showValues").checked && !practiceOpen;
+  const slot=name=>name==="free"?name:name+(prewired?"-wired":"-bare");
+  function initialBoard(name) {
+    const board=M.preset(name);
+    if(!prewired) board.wires=[];
+    return board;
+  }
   const snapshot=()=>JSON.stringify({board:data()});
   function remember(before=snapshot()) {
     active.past.push(before);
@@ -40,18 +48,18 @@
   function choose(name,target,goal) {
     disconnect();
     if(name!=="free") taskName=name;
-    if(!sessions[name]) sessions[name]={
-      board:M.preset(name), target:M.circuits[name].bulbs[0]||"", goal:"M",
+    if(!sessions[slot(name)]) sessions[slot(name)]={
+      board:initialBoard(name), target:M.circuits[name].bulbs[0]||"", goal:"M",
       past:[], future:[]
     };
-    active=sessions[name];
+    active=sessions[slot(name)];
     if(target && M.circuits[name].bulbs.includes(target)) active.target=target;
     if(goal) active.goal=goal;
     angles={}; render();
   }
   function reset(keepValues=false) {
     remember(); disconnect();
-    const b=M.preset(data().name);
+    const b=initialBoard(data().name);
     if(keepValues) for(const p of b.parts) if(part(p.id)) p.value=part(p.id).value;
     active.board=b;
     render();
@@ -86,7 +94,8 @@
     $("question").textContent=text;
     $("lesson").hidden=!task; $("build").hidden=task;
     $("progress").textContent=passed.size+" / "+tasks.length+" 課題クリア";
-    pressed($("task"),task);
+    pressed($("task"),task && !prewired);
+    pressed($("wired"),task && prewired);
     for(const k of layouts) pressed($(k),k===name);
     pressed($("current"),active.goal==="M");
     pressed($("voltage"),active.goal==="V");
@@ -118,7 +127,9 @@
         btn.title=D.name(pin)+(placed ? socket && M.negative(pin) && pin!==socket ? " に差し替える":" を選ぶ":"（先に計器を置く）");
       }
       const m=result?.meters[id], max=M.range(data(),id);
-      $("read"+id).textContent=m?.reading!=null && m.connected ?
+      const output=$("read"+id);
+      output.classList.toggle("concealed",!showValues());
+      output.textContent=!showValues() ? "測定値は非表示" : m?.reading!=null && m.connected ?
         D.amount(id,m.reading,max) : "— "+D.unit(id,max);
     }
     const values=$("values");
@@ -146,7 +157,7 @@
   }
 
   function redraw() {
-    const view={result,selected,start,target:active.target,motion:$("motion").checked};
+    const view={result,selected,start,target:active.target,motion:$("motion").checked,showValues:showValues()};
     board.innerHTML=D.scene(data(),view,angles);
     const last=angles;
     angles={};
@@ -180,7 +191,9 @@
     if(instruction) return describe(...instruction);
     if(code) return feedback();
     if(!onTask()) return describe("電池と豆電球を置いて、端子どうしをつなごう。","導線を押すと外れます。部品を選ぶと取り外せます。");
-    if(!part("V")&&!part("M")) return describe("まず、使う計器を選ぼう。","計器を押して配線台に置きます。導線は押すと外れます。");
+    if(!part("V")&&!part("M")) return describe("まず、使う計器を選ぼう。",
+      prewired?"電池と豆電球はつながっています。必要に応じて導線を外しましょう。":
+      "丸い端子を2つ押すか、端子から端子へドラッグすると導線がつながります。");
     if(!part(active.goal) || missing(active.goal).length)
       return describe("つなぎたい端子を順に2つ押そう。","導線を外すときは線を押します。端子からのドラッグでもつなげます。");
     describe("スイッチを入れて、針の振れ方を見よう。","＋・−の向きと、計器の最大目盛を確かめましょう。");
@@ -192,6 +205,8 @@
     const supply=D.amount("M",result.supply,.5);
     switch(code) {
       case "ok": {
+        if(!showValues()) return good("正解！ "+lamp+" の"+matter(goal)+"を測れる配線です。",
+          "「目盛りを拡大」で、つないだ−端子に合う段を選んで針を読もう。");
         const read=D.amount(goal,result.meters[goal].reading,M.range(data(),goal));
         const extra=goal==="V" && data().name==="parallel" ?
           "並列のAとBは両端が同じ2点につながるので、電圧も同じです。" :
@@ -207,17 +222,19 @@
       case "floating":return bad(meter+"が電池につながっていません。","端子から電池までの道筋をたどりましょう。");
       case "partial":return bad("回路につながっていない計器があります。","＋と−の両方に導線をつなぐか、使わない計器を取り外しましょう。");
       case "bridgeA":return bad("電流計の両端が導線でつながっています。","電流計を通らずに進める導線を外しましょう。");
-      case "bridgeV":return bad("電圧計の両端が同じ電位です。","同じ導線上の2点では電圧は 0 V。豆電球の両側を探しましょう。");
+      case "bridgeV":return bad("電圧計の両端が同じ電位です。","豆電球の両側を探しましょう。");
       case "seriesV":return bad("電圧計が電流の通り道に入っています。","もとの導線を戻し、電圧計は豆電球の両端につなぎましょう。");
       case "open":return bad("回路が途切れています。","電池の＋から豆電球を通って−に戻る道を確かめましょう。");
-      case "changed":return bad("豆電球のつなぎ方が変わっています。","回路を最初の形に戻して、計器のつなぎ方だけを変えましょう。");
+      case "changed":return bad("豆電球のつなぎ方を確認しよう。",
+        prewired?"回路を最初の形に戻して、計器のつなぎ方だけを変えましょう。":
+        "選んだ回路の図と、豆電球のつながり方を見比べましょう。");
       case "noAmps":return bad("電流計に電流が流れていません。","電流を測りたい道に電流計が入っているか確かめましょう。");
       case "trunk":return bad("今測っているのは、回路全体の電流です。",lamp+"のある枝に電流計を移しましょう。");
       case "branch":return bad("別の枝の電流を測っています。",lamp+"を通る電流の道をたどりましょう。");
       case "ends":return bad("電圧計が測っている2点を確認しよう。",lamp+"の左右の端子と同じ2点につなぎましょう。");
       case "sourceV":return good("電池の両端の電圧を測れました。","理想的な電圧計には電流が流れません。");
-      case "inactive":return describe("電流が流れていない部品があります。","使わない部品は外せます。全体の電流は "+supply+" です。");
-      case "live":return good("回路に電流が流れています。","電池から出る電流は "+supply+"。計器の位置や豆電球の抵抗を変えてみましょう。");
+      case "inactive":return describe("電流が流れていない部品があります。","使わない部品は外せます。"+(showValues()?"全体の電流は "+supply+" です。":""));
+      case "live":return good("回路に電流が流れています。",(showValues()?"電池から出る電流は "+supply+"。":"")+"計器の位置や豆電球の抵抗を変えてみましょう。");
     }
   }
 
@@ -227,6 +244,22 @@
     if(hints===1) return describe(a?"電流計は、測りたい豆電球と直列に。":"電圧計は、測りたい豆電球と並列に。",
       a?"その豆電球を通る電流が、必ず計器も通るようにします。":"豆電球の両端と電圧計の両端をそれぞれつなぎます。");
     if(!part(active.goal)) return describe(meterName(active.goal)+"を配線台に置こう。","計器を押すと、空いている場所に置けます。");
+    if(!prewired) {
+      // Show one possible solution only as a hint. Assessment uses the electrical paths.
+      const leads=M.preset(data().name).wires;
+      const jack=M.socket(data(),active.goal)||active.goal+"1";
+      if(a) {
+        const i=leads.findIndex(w=>w.includes(id+"L"));
+        leads.splice(i,1,[leads[i][0],"ML"],[jack,id+"L"]);
+      } else leads.push([id+"L","VL"],[id+"R",jack]);
+      const left=leads.filter(([x,y])=>!data().wires.some(w=>w.includes(x)&&w.includes(y)));
+      if(left.length) {
+        const pair=left[(hints-2)%left.length];
+        board.querySelectorAll(".hint").forEach(el=>el.classList.remove("hint"));
+        for(const pin of pair) board.querySelector('[data-pin="'+pin+'"]')?.classList.add("hint");
+        return describe("つなぎ方の例　"+pair.map(D.name).join(" と "),"金色で囲んだ2つの端子をつなぎます。");
+      }
+    }
     const index=data().wires.findIndex(w=>w.includes(id+"L")&&!w.some(p=>p[0]==="M"||p[0]==="V"));
     if(a && index>=0) {
       board.querySelector('[data-wire="'+index+'"]').classList.add("hint");
@@ -255,7 +288,8 @@
       title="−端子が重複しています"; why=m+"の−端子は1つだけ使います。"; advice="余分な導線を外しましょう。";
     } else if(f.type==="over"){
       title="針が振り切れた！";
-      why=m+"の最大目盛 "+D.fmt(f.id,f.max)+" に対し、"+D.amount(f.id,Math.abs(f.value),f.max)+" です。";
+      why=m+"の最大目盛 "+D.fmt(f.id,f.max)+(showValues()?
+        " に対し、"+D.amount(f.id,Math.abs(f.value),f.max)+" です。":" を超えています。");
       advice=(f.value<0?"＋と−も逆です。端子を入れ替え、":"")+"より大きな値の−端子に差し替えましょう。";
     } else {
       title="針が逆向きです";
@@ -346,6 +380,8 @@
       D.name(start)+" からつなぐ先を選んでください。":"上の端子を2つ選ぶとつながります。";
     data().wires.forEach(([a,b],i)=>{
       const button=document.createElement("button"), strong=document.createElement("strong");
+      const [first,last]=D.wireColors(a,b);
+      button.style.setProperty("--lead",last?"linear-gradient(90deg,"+first+" 50%,"+last+" 50%)":first);
       strong.textContent="外す"; button.append(D.name(a)+" ↔ "+D.name(b),strong);
       button.onclick=()=>cut(i); leads.append(button);
     });
@@ -470,8 +506,9 @@
     const [x,y]=point(e);
     if(g.pin){
       const [sx,sy]=D.pinAt(part(g.pin[0]),g.pin[1]);
-      $("ghost").setAttribute("d","M"+sx+" "+sy+"L"+x+" "+y);
       const end=nearPin(e);
+      $("ghost").setAttribute("d","M"+sx+" "+sy+"L"+x+" "+y);
+      $("ghost").setAttribute("stroke",D.leads[g.pin]||D.leads[end]||"#ffda7e");
       for(const q of board.querySelectorAll("[data-pin]")) q.classList.toggle("candidate",q.dataset.pin===end);
     } else if(g.id) {
       movePart(g,x,y);
@@ -580,34 +617,33 @@
   };
   $("motion").checked=!reduced.matches;
   $("motion").onchange=redraw;
-  function enlarge(id) {
-    const socket=M.socket(data(),id);
-    const max=M.range(data(),id), limit=D.fmt(id,max);
-    const gauge=result?.meters[id];
-    const reading=gauge?.connected ? gauge.reading : null;
-    const unit=D.amount(id,max/(id==="M"?50:30),max);
-    const layer=({"1":"外側","2":"中央","3":"内側"})[socket?.[1]];
-    $("showM").setAttribute("aria-pressed",String(id==="M"));
-    $("showV").setAttribute("aria-pressed",String(id==="V"));
-    $("scaleTitle").textContent=meterName(id)+"の目盛り";
-    $("bigDial").innerHTML=D.enlarged(id,socket,reading);
-    $("scaleCaption").textContent=socket?limit+" 端子　"+layer+"の目盛りを読みます。":
-      "使う−端子によって、読む目盛りが変わります。";
-    $("scaleNote").textContent=socket?"最小目盛は "+unit+" です。"+
-      (reading==null?"配線を確かめてスイッチを入れると針が動きます。":
-       "この回路の計算値は "+D.amount(id,reading,max)+" です。"+
-       (reading>0 && reading<max/(id==="M"?50:30)?" 針の振れは1目盛り未満です。":"")):
-      "外側から順に、"+M.values[M.types[id]].map(v=>D.fmt(id,v)).join("、")+" の端子用です。";
-    $("bigDial").setAttribute("aria-label",$("scaleCaption").textContent+$("scaleNote").textContent);
-  }
+  $("showValues").checked=query.get("values")!=="hide";
+  $("showValues").onchange=()=>{
+    // Keep the circuit live. Also clear the previous measurement from the closed warning.
+    if(result?.fault?.type==="over") trip(result.fault);
+    else $("reason").textContent="";
+    render();
+  };
+  const reader=window.MeterReading({
+    measurement(id){
+      const gauge=result?.meters[id], socket=M.socket(data(),id);
+      return {socket,reading:live() && gauge?.connected ? gauge.reading : null};
+    },
+    mask(on) {
+      if(practiceOpen===on) return;
+      practiceOpen=on;
+      render();
+    }
+  });
   $("lens").onclick=()=>{
+    if(result?.fault)return;
     const preferred=selected==="M"||selected==="V"?selected:active.goal;
     const other=preferred==="M"?"V":"M";
-    enlarge(part(preferred)||!part(other)?preferred:other);
-    $("scaleView").showModal();
+    reader.open(part(preferred)||!part(other)?preferred:other,false);
   };
-  $("showM").onclick=()=>enlarge("M");
-  $("showV").onclick=()=>enlarge("V");
+  $("practice").onclick=()=>{
+    if(!result?.fault) reader.open(active.goal,true);
+  };
   $("how").onclick=()=>$("help").showModal();
   $("wiring").onclick=()=>{list();$("leads").showModal();};
   $("alert").addEventListener("close",clearAlert);
@@ -617,10 +653,16 @@
   $("undo").onclick=()=>restore("past","future");
   $("redo").onclick=()=>restore("future","past");
   $("cancel").onclick=()=>{disconnect();render();};
-  $("task").onclick=()=>choose(taskName);
+  function startWith(wired) {
+    const target=onTask()?active.target:null, goal=onTask()?active.goal:null;
+    prewired=wired;
+    choose(taskName,target,goal);
+  }
+  $("task").onclick=()=>startWith(false);
+  $("wired").onclick=()=>startWith(true);
   $("current").onclick=()=>choose(taskName,null,"M");
   $("voltage").onclick=()=>choose(taskName,null,"V");
-  for(const name of layouts) $(name).onclick=()=>choose(name,undefined,sessions[name]?.goal||active.goal);
+  for(const name of layouts) $(name).onclick=()=>choose(name,undefined,sessions[slot(name)]?.goal||active.goal);
   for(const btn of document.querySelectorAll(".arrangements button,[data-pick]")) {
     btn.insertAdjacentHTML("afterbegin",D.symbol(btn.id));
     const kind=btn.dataset.pick;
@@ -638,6 +680,7 @@
     for(const side of M.sides(id)) {
       const token=id+side, btn=document.createElement("button");
       btn.dataset.jack=token;
+      btn.style.setProperty("--jack",D.leads[token]);
       btn.setAttribute("aria-label",D.name(token)+"を選択");
       const mark=document.createElement("i");
       mark.textContent=side==="L"?"＋":"−";
@@ -655,4 +698,5 @@
   const layout=layouts.includes(query.get("circuit"))?query.get("circuit"):"single";
   const target=["A","B","C"].includes(query.get("lamp"))?query.get("lamp"):"";
   choose(layout,target,query.get("measure")==="voltage"?"V":"M");
+  if(query.get("mode")==="practice") $("practice").click();
 })();

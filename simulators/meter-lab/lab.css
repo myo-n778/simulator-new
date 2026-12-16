@@ -23,6 +23,16 @@ html[data-sim] .sim-shell-heading,.sim-shell-heading { font-size:19px; font-weig
 .modes { padding:4px; border:1px solid #d1dddd; background:#e3eaea; gap:0; border-radius:12px }
 .modes button { border:none; background:transparent; padding:6px 18px; min-height:37px; color:var(--quiet) }
 .modes [aria-pressed=true] { background:white; color:var(--green); box-shadow:0 2px 5px #0719171a }
+#practice { color:var(--green); padding-left:14px; padding-right:14px; box-shadow:-1px 0 0 #c7d5d5; border-radius:0 9px 9px 0 }
+#practice:hover { background:#d0e7e2 }
+#cableTip { background:#ffe8a6; color:#462b0d; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; padding:9px 12px; font-size:clamp(16px,1.35vw,21px); font-weight:650; gap:12px; line-height:1.45 }
+#cableTip span { display:inline-block }
+#cableTip svg { color:#764300; fill:currentColor; width:27px; flex:none }
+#cableTip b { color:#783807; font-weight:820 }
+.sectionLabel .toggle { display:flex; align-items:center; font-weight:730; cursor:pointer; gap:7px; font-size:16px }
+.toggle input { margin:0 }
+.kit output.concealed { color:#506676; font-size:14px; line-height:1.9; font-weight:600 }
+#wireList button:before { content:""; background:var(--lead); width:28px; height:8px; border-radius:9px; box-shadow:inset 0 0 0 1px #161d282b; flex:none }
 #how { margin-left:auto; background:transparent; border:none; color:var(--quiet); padding:5px }
 #how span,#badge { display:inline-grid; place-items:center; width:22px; height:22px; line-height:1; border:1.8px solid; border-radius:50% }
 .workspace { display:grid; grid-template-columns:minmax(0,1fr) clamp(316px,25vw,366px); gap:20px }
@@ -94,7 +104,8 @@ aside button[aria-pressed=true],#portList button[aria-pressed=true] { --paper:#e
 .jackRow button:disabled { opacity:.83 }
 .jackRow button i { width:25px; height:25px; border-radius:50%; display:grid; place-items:center; color:white; background:linear-gradient(#3d5361,#101d28); border:2px solid #a3b2ba; font:700 16px/1 sans-serif }
 .jackRow button:first-child i { background:linear-gradient(#f75442,#ac241b); border-color:#f49a8e }
-.jackRow button[data-used=true] i { box-shadow:0 0 0 3px #f6b943; border-color:#fff2cc }
+.jackRow button i { border-color:var(--jack) }
+.jackRow button[data-used=true] i { box-shadow:0 0 0 3px var(--jack),0 0 0 4px #0e2936; border-color:white }
 .jackRow button[data-used=true] { color:#905407; font-weight:780 }
 .take { grid-row:1/3; width:100%; flex-direction:column; gap:0; padding:6px 0; background:var(--tint); color:var(--shade); border:0; border-radius:0; position:relative }
 .take svg { width:67px; max-width:98%; height:35px }
@@ -243,16 +254,126 @@ body.expand #board { max-height:max(405px,calc(100svh - 228px)) }
 }
 #lens { font-size:14px; border:0; background:#e9f2f5; color:#25566f; padding:4px 12px; min-height:34px }
 #lens:hover { background:#d9edf0 }
-#scaleView { width:min(720px,95%); max-height:96svh; padding:18px 24px }
-#scaleView .row { position:absolute; top:13px; right:22px }
-#scaleView [aria-pressed=true] { background:var(--green); color:white; border-color:var(--green) }
-#bigDial { display:block; margin:16px auto; width:100%; max-height:55svh }
-#scaleView p { margin:4px 0; line-height:1.5 }
-#scaleCaption { font-size:19px; font-weight:700 }
-#scaleNote { font-size:16px; color:var(--quiet) }
-@media(max-width:540px){
-  #scaleView { padding:15px 12px }
-  #scaleView .row { position:static; margin-top:10px }
-  #scaleView .row button { flex:1 }
-  #scaleCaption { font-size:16px }
+#scaleView { width:min(794px,96%); max-width:none; max-height:96svh; padding:18px 24px; overscroll-behavior:contain }
+#scaleView[data-quiz=true] { width:min(1120px,96%) }
+#scaleView[data-quiz=true]::backdrop { background:#071a27e0 }
+.scaleHead { display:flex; align-items:center; gap:14px }
+.scaleHead .row { margin-left:auto; gap:5px }
+#closeDial { border-radius:50%; width:38px; min-height:38px; background:#ecf1f1; border:none; font-size:24px; padding:0; line-height:1 }
+#scaleView [aria-pressed=true],#checkAnswer,#newProblem { background:var(--green); color:white; border-color:var(--green) }
+#bigDial { display:block; width:100%; margin:0 auto; max-height:55svh }
+#bigDial [data-pick-scale] { cursor:pointer; touch-action:manipulation }
+.dialLayout { margin-top:14px }
+[data-quiz=true] .dialLayout { display:grid; grid-template-columns:minmax(0,1fr) clamp(316px,31vw,360px); gap:22px; align-items:center }
+[data-quiz=true] #bigDial { max-height:none }
+#scaleView p { margin:4px 0; line-height:1.48 }
+#scaleView #scaleCaption { font-size:20px; font-weight:740; margin:0 }
+#scaleNote { font-size:15px; color:var(--quiet) }
+[data-quiz=false] .reader { margin-top:15px; position:relative; padding-right:160px }
+#tryReading { position:absolute; top:50%; right:0; transform:translateY(-50%); color:#006257; border-color:#469786; background:#e3f8f1 }
+#readQuiz fieldset { border:0; margin:0; padding:0; min-width:0 }
+#readQuiz legend,#readQuiz label { display:block; margin:15px 0 7px; padding:0; font-weight:740; font-size:17px }
+#rowChoices,.valueLine,.readActions { display:flex; gap:8px; align-items:center }
+#rowChoices button,.readActions button { flex:1 }
+#readQuiz button { min-height:44px; font-size:16px }
+.valueLine { gap:7px }
+#answer { min-width:0; width:0; flex:1; background:white; border:1px solid #839ba6; border-radius:8px; padding:6px 10px; min-height:45px; font-size:18px; font-weight:700; cursor:text }
+#answer:disabled { background:#f1f5f6; border-color:#c5d7dc; color:var(--quiet); opacity:1 }
+#answer::placeholder { font-size:14px; font-weight:500; color:#62727a }
+#answerUnit { min-width:30px; line-height:1; font-weight:680 }
+#readFeedback { background:#f0f5f7; padding:10px 12px; margin:14px 0; min-height:92px; border-radius:9px; display:flex; flex-direction:column; justify-content:center }
+#readFeedback[data-status=retry] { color:#833809; background:#fff1da }
+#readFeedback[data-status=good],#readFeedback[data-status=solution] { color:#055746; background:#def9ee }
+#scaleView #readReason { white-space:pre-line; margin:2px 0 0; font-size:15px }
+#readQuiz [aria-pressed=true]:disabled { opacity:1 }
+#scaleView[data-quiz=true] [data-close] { background:#ecf3f5; border-color:#d6e4e6; color:#284d60 }
+#scaleView[data-quiz=true] [data-close]:hover { background:#dce9ec }
+@media(min-width:961px) {
+  #board { max-height:max(372px,calc(100svh - 368px)) }
+  body.expand #board { max-height:max(375px,calc(100svh - 271px)) }
+}
+@media(max-width:1150px) {
+  .modes button,#practice { padding:6px 11px }
+  #cableTip { font-size:16px }
+}
+@media(max-width:960px) {
+  .heading { gap:8px }
+  .modes button,#practice { font-size:14px; padding:5px 7px }
+  #question { font-size:clamp(17px,2.1vw,20px) }
+  #scaleView { padding:15px 17px }
+  [data-quiz=true] .dialLayout { gap:15px; grid-template-columns:minmax(0,1fr) 301px }
+}
+@media(max-width:840px) {
+  #scaleView[data-quiz=true] { width:min(640px,96%) }
+  #scaleView[data-quiz=true] .dialLayout { display:block }
+  [data-quiz=true] #bigDial { max-height:37svh }
+  .reader { margin-top:10px }
+  #readQuiz legend,#readQuiz label { margin:9px 0 5px; font-size:16px }
+  #readFeedback { min-height:66px; margin:9px 0; padding:7px 10px }
+  #scaleView [data-close] { min-height:42px; margin-top:10px }
+  .heading { flex-wrap:wrap; padding:9px 0 }
+  #question { order:3; width:100%; font-size:clamp(18px,4.9vw,23px) }
+}
+@media(max-width:740px){
+  .modes button,#practice { padding:4px 7px }
+  #cableTip { padding:7px 8px; font-size:15px; gap:6px; flex-wrap:nowrap }
+  #cableTip svg { width:23px }
+  .sectionLabel .toggle { font-size:15px }
+  #lens { padding:4px 9px }
+  #scaleView { padding:13px 12px }
+  .dialLayout { margin-top:10px }
+  .scaleHead { gap:6px; flex-wrap:wrap }
+  #scaleTitle { font-size:18px }
+  .scaleHead .row button { font-size:14px; padding:4px 8px; min-height:37px }
+  #scaleView #scaleCaption { font-size:17px }
+  [data-quiz=false] .reader { padding-right:0 }
+  #tryReading { position:static; transform:none; width:100%; margin-top:5px }
+  #readQuiz button { min-height:41px; font-size:15px; padding:4px 9px }
+}
+@media(max-width:475px) {
+  #how { font-size:0; padding:0 3px; gap:0; min-width:30px }
+  #how span { font-size:16px }
+  .heading { column-gap:2px }
+  .modes { flex:1; justify-content:space-between }
+  .modes button,#practice { flex:auto; padding:3px 4px; font-size:clamp(12px,3.6vw,14px) }
+  #cableTip div { display:grid }
+  #cableTip { justify-content:start; gap:11px; padding-left:15px }
+}
+@media(max-width:420px){
+  #scaleTitle { font-size:16px }
+  .scaleHead .row button { font-size:14px; padding:4px 6px; min-height:36px }
+  #closeDial { width:32px; min-height:32px }
+  #readFeedback { font-size:15px }
+  #scaleView #readReason,#scaleNote { font-size:14px }
+}
+@media(max-width:370px) {
+  .scaleHead { display:grid; grid-template-columns:1fr auto }
+  .scaleHead .row { grid-column:1/-1; margin:0 }
+  .scaleHead .row button { flex:1 }
+  #closeDial { grid-column:2; grid-row:1 }
+  #cableTip { font-size:14px; padding-left:10px }
+}
+/* Keep the terminals, answer and next action together on short screens.
+   The close button in the header remains available in compact layouts. */
+@media(max-width:840px) and (max-height:780px), (max-height:590px) {
+  #scaleView[data-quiz=true] { padding:9px 12px }
+  #scaleView[data-quiz=true] [data-close],#scaleView[data-quiz=true] #scaleNote:not(.estimate) { display:none }
+  #scaleView[data-quiz=true] .dialLayout { margin-top:7px }
+  #scaleView[data-quiz=true] .reader { margin-top:4px }
+  #readQuiz legend,#readQuiz label { margin:4px 0; font-size:15px }
+  #readQuiz button { min-height:40px }
+  #readFeedback { margin:7px 0; min-height:56px; padding:5px 9px }
+  #scaleView #readReason { font-size:14px; line-height:1.35 }
+  #scaleView #scaleCaption { font-size:17px }
+}
+@media(min-width:614px) and (max-height:660px) {
+  #scaleView[data-quiz=true] { width:min(960px,98%) }
+  #scaleView[data-quiz=true] .dialLayout { display:grid; grid-template-columns:minmax(0,1fr) clamp(280px,39vw,356px); gap:12px; align-items:center }
+  #scaleView[data-quiz=true] #bigDial { max-height:calc(96svh - 72px) }
+  #scaleView[data-quiz=true] .reader { margin:0 }
+  #scaleView .scaleHead .row button,#readQuiz button { min-height:34px; padding:4px 8px; font-size:14px }
+  #answer { min-height:36px; font-size:16px }
+  #readFeedback { font-size:14px; min-height:46px }
+  #scaleView #readReason { font-size:13px }
+  #scaleTitle { font-size:18px }
 }

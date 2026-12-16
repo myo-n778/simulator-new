@@ -16,6 +16,14 @@
     return label ? label + (side==="L"?" ＋":" −") : "豆電球 "+id + (side==="L"?" 左":" 右");
   }
   const meter = p => p.id==="M" || p.id==="V";
+  // Jack colours identify the physical connection, never the sign of a current.
+  const leads = {ML:"#ff705b", M1:"#38d59b", M2:"#2dbeff", M3:"#b29aff",
+    VL:"#ff596f", V1:"#f79549", V2:"#ff82cf", V3:"#ffd34f"};
+  function wireColors(a,b) {
+    if(leads[a] && leads[b]) return [leads[a],leads[b]];
+    return [leads[a] || leads[b] || ([a,b].includes("PL")?"#ff7765":
+      [a,b].includes("PR")?"#98afce":"#d4e3e8")];
+  }
   function bounds(p) {
     if (p.kind==="junction") return [20,20];
     if (p.kind==="lamp") return [94,76];
@@ -104,45 +112,70 @@
       ${hint ? line("M-73 32h146",hint,2):""}
     </g>`;
   }
-  const point = (degrees,r) => [Math.sin(degrees*Math.PI/180)*r, 20-Math.cos(degrees*Math.PI/180)*r];
-  function dial(p, reading, prev, fault, socket) {
-    const max=p.value*scale(p.id,p.value), split=p.id==="M"?5:3, divisions=split*10;
+  // A single angular scale and a single needle shared by all three ranges.
+  const divisions = id => id==="M" ? 50 : 30;
+  const angle = ratio => -53 + Math.min(1.09,Math.max(-.07,ratio))*106;
+  const rows = ["外側","中央","内側"];
+  function scaleFace(id,highlight,large=false,selectable=false) {
+    const [ox,oy]=large?[330,338]:[0,12];
+    const xy=(r,degrees)=>{
+      const a=degrees*Math.PI/180;
+      return [ox+r*Math.sin(a),oy-r*Math.cos(a)];
+    };
+    const pos=(r,t)=>xy(r,angle(t));
+    const arc=r=>"M"+pos(r,0)+"A"+r+" "+r+" 0 0 1 "+pos(r,1);
+    let art="", numerals="", targets="";
+    const count=divisions(id);
+    for (let j=0;j<3;j++) {
+      const token=id+(j+1), max=model.jackValue(token), active=token===highlight;
+      const radius=large?298-j*84:91-j*22;
+      const color=active?"#004f41":ink;
+      art+='<g data-scale="'+token+'" class="scale'+(active?' lit':'')+'">';
+      numerals+='<g class="dial-numbers" data-labels="'+token+'" stroke="'+(active?(large?"#ffdf78":"#ffe799"):"#f5f4e9")+'" stroke-width="'+(large?3:1.1)+'" paint-order="stroke" stroke-linejoin="round">';
+      if(active) art+=line(arc(radius),large?"#ffdf78":"#ffe799",large?58:19);
+      art+=line(arc(radius),color,large?1.5:.7);
+      for(let i=0;i<=count;i++){
+        const major=i%10===0, mid=i%5===0, t=i/count;
+        const depth=large?(major?21:mid?15:9):(major?7.4:mid?5.4:3.3);
+        art+=line("M"+pos(radius,t)+"L"+pos(radius-depth,t),color,
+          large?(major?3:mid?2.4:1.5):(major?1.45:mid?1.05:.72),'class="tick"');
+        if(major){
+          const [x,y]=pos(radius+(large?20:9.3),t);
+          const text=number(t*max*scale(id,max));
+          numerals+=label(x,y+(large?7:3.7),text,large?23:(j===1?10.8:11.7),color,active?820:690);
+        }
+      }
+      const [ux,uy]=xy(radius+(large?9:5),large?63+j*4:65+j*5);
+      numerals+="</g>";
+      art+=label(ux,uy+(large?7:3.3),unit(id,max),large?20:9.7,color,700)+"</g>";
+      if(selectable) targets+=line(arc(radius),"transparent",76,'data-pick-scale="'+token+'"');
+    }
+    return {art,numerals,targets};
+  }
+  function dial(p, reading, prev, fault, socket, showValues) {
     const color=p.id==="M"?amp:volt;
-    const labels = model.sides(p.id).map(side=>{
+    const labels=model.sides(p.id).map(side=>{
       const [x]=pinAt({...p,x:0},side), token=p.id+side;
       const text=side==="L"?"＋":fmt(p.id,model.jackValue(token)).replace(" ","");
       return (socket===token?rect(x-27,76,54,23,6,gold):"")+
         label(x,93,text,side==="L"?21:text.length>=4?14:16,side==="L"?"#ff9d8e":token===socket?ink:"white",760);
     }).join("");
-    let ticks="";
-    for(let i=0;i<=divisions;i++){
-      const angle=-53+i/divisions*106;
-      const start=point(angle,69), end=point(angle,i%10===0?57:i%5===0?60:64);
-      ticks+=line(`M${start}L${end}`,ink,i%10===0?2.1:1.05);
-      if(i%10===0){
-        const [x,y]=point(angle,81);
-        ticks+=label(x,y+4,number(i*max/divisions),max===.3?12:14,ink,750);
-      }
-    }
-    const angle = rate => -53 + Math.min(1.09,Math.max(-.07,rate))*106;
     const theta=angle((reading||0)/p.value);
     const tilt=angle(prev||0);
-    return `<g class="instrument${fault?" slammed":""}" data-angle="${theta}" data-read="${reading??""}" filter="url(#shade)">
+    const face=scaleFace(p.id,showValues?socket:null);
+    return `<g class="instrument${fault?" slammed":""}" data-angle="${theta}" filter="url(#shade)">
       ${rect(-104,-103,208,206,15,"url(#base)",color,2)}
-      <g transform="translate(0 -17)">
-      ${rect(-92,-82,184,121,11,"url(#housing)","#728891")}
-      ${rect(-86,-76,172,108,7,"url(#dial)","#142635",2.5)}
-      ${line(`M${point(53,69)}A69 69 0 0 1 ${point(60,69)}`,"#e74232",5)}
-      ${ticks}
-      ${label(0,-4,unit(p.id,p.value),20,ink)}
-      <g transform="translate(0 20)"><g class="needle" style="transform:rotate(${theta}deg)" data-start="${tilt}">
-        ${line("M0 5V-68","#bd3325",2.6)}
+      ${rect(-99,-98,198,123,10,"url(#housing)","#728891")}
+      ${rect(-95,-95,190,116,7,"url(#dial)","#142635",2)}
+      ${line("M73 -42l6 9","#e74232",3)}
+      ${face.art}
+      <g transform="translate(0 12)"><g class="needle" style="transform:rotate(${theta}deg)" data-start="${tilt}">
+        ${line("M0 5V-92","#bc231d",1.85,'opacity=".88"')}
       </g></g>
-      ${circle(0,20,6,ink,"#869190",1.5)}
-      ${screw(-82,-78)+screw(82,-78)}
-      </g>
+      ${face.numerals+circle(0,12,5.5,ink,"#869190",1.5)}
+      ${screw(-92,32)}
       ${line("M-48 36v-5H97v5","#a4becf",1.6)}
-      ${rect(11,23,28,16,4,"#1e3646") + label(25,37,"−",21,"#f0fbff")}
+      ${rect(11,23,28,16,4,"#1e3646")+label(25,37,"−",21,"#f0fbff")}
       ${labels}
     </g>`;
   }
@@ -154,7 +187,7 @@
     return `<g data-pin="${pin}" role="button" tabindex="0" aria-pressed="${selected}"
         aria-label="${name(pin)}" transform="translate(${x} ${y})">
       <title>${name(pin)}</title>
-      ${active ? circle(0,0,19,gold) : ""}
+      ${leads[pin] ? circle(0,0,18,"#0b1a25",leads[pin],active?5.5:2.4) : ""}
       ${circle(0,0,16,"#101d25","#adbdc3",1.3)+circle(0,0,13,grip)+circle(0,0,7,"#112532","#f6e5c8",1.8)}
       <circle class="halo" r="21" fill="transparent" stroke-width="3"/>
       ${circle(0,0,24,"transparent")}
@@ -293,14 +326,17 @@
   function wire([a,b], i, route, state) {
     const d=route(a,b), live=state.result, current=live?.flows[i] || 0;
     const hot = live?.fault?.route?.includes(i);
-    const color = hot?"#ff583d":[a,b].some(pin=>["PL","ML","VL"].includes(pin)) ? "#ff7765" :
-      [a,b].some(pin=>pin==="PR"||model.negative(pin)) ? "#85afdd" : "#93b7c4";
+    const [color,other]=hot?["#ff583d"]:wireColors(a,b);
+    // For a meter-to-meter lead keep the colour of each end, even on bent routes.
+    const insulation=other?line(d,other,10,'class="jacket"')+
+      line(d,color,10,'class="jacket" pathLength="100" stroke-dasharray="50 100"'):
+      line(d,color,10,'class="jacket"');
     const dots = !live?.fault && current && state.motion ?
       line(d,"#fff8c8",6,`class="moving" stroke-dasharray="3 30" style="animation-duration:${.7/(.32+Math.abs(current)*4)}s;animation-direction:${current>0?"normal":"reverse"}"`) : "";
     const tag = name(a)+" と "+name(b)+" の導線を外す";
     return `<g data-wire="${i}" role="button" tabindex="0" aria-label="${tag}" data-flow="${current}" class="${hot?"hot":""}">
       <title>${tag}</title>
-      ${line(d,"#081721",16,'class="under"')+line(d,color,10)+line(d,"#ffffff4d",2,'transform="translate(0 -2)"')}
+      ${line(d,"#081721",16,'class="under"')+insulation+line(d,"#ffffff4d",2,'transform="translate(0 -2)"')}
       ${dots + line(d,"transparent",27,'class="touch"')}
     </g>`;
   }
@@ -317,7 +353,7 @@
         const reading=state.result?.meters[p.id]?.reading;
         const display = p.kind==="battery" ? battery(p) : p.kind==="lamp" ?
           bulb(p,p.id===state.target,state.result?.bulbs[p.id]) :
-          dial(p,reading,prev[p.id],state.result?.fault?.id===p.id,socket);
+          dial(p,reading,prev[p.id],state.result?.fault?.id===p.id,socket,state.showValues);
         const desc = ({amp:"電流計",volt:"電圧計",battery:"電池",lamp:"豆電球 "+p.id})[p.kind];
         components.push(`<g data-part="${p.id}" transform="translate(${p.x} ${p.y})" aria-label="${desc} ${fmt(p.id,p.value)}"
           ${fixed?'':'class="movable" role="button" tabindex="0"'}>
@@ -359,39 +395,21 @@
     }
     return `<svg viewBox="0 0 60 30" aria-hidden="true">${body}</svg>`;
   }
-  // Enlarged scale for projection. The three rows share a single mechanical
-  // needle, and the connected minus jack determines which row is read.
-  function enlarged(id, jack, reading) {
-    const max=model.jackValue(jack||id+"1");
-    const split=id==="M"?5:3;
-    const pos=(v,r)=>[330+r*Math.sin((v*106-53)*Math.PI/180),338-r*Math.cos((v*106-53)*Math.PI/180)];
-    let art=rect(1,1,658,407,20,"#f5f4e9","#adbcc0",2);
-    for(let j=1;j<=3;j++) {
-      const token=id+j, active=jack===token, r=298-84*(j-1);
-      const full=model.jackValue(token), color=active?"#005444":"#63727a";
-      const arc=rad=>"M"+pos(0,rad)+"A"+rad+" "+rad+" 0 0 1 "+pos(1,rad);
-      if(active) art+=line(arc(r),"#fbe28c",58);
-      art+=line(arc(r),color,1.5);
-      for(let i=0;i<=split*10;i++){
-        const f=i/(split*10);
-        art+=line("M"+pos(f,r)+"L"+pos(f,r-(i%10===0?21:i%5===0?15:9)),color,i%10===0?3:1.6);
-        if(i%10===0){
-          const [x,y]=pos(f,r+19);
-          art+=label(x,y+7,number(f*full*scale(id,full)),active?25:21,color,active?830:560);
-        }
-      }
-      const [cx,cy]=pos(1,r);
-      art+=label(cx+24,cy+29,unit(id,full),20,color,active?800:570);
-      const x=230+(j-1)*152;
+  function enlarged(id,jack,reading,highlight=jack,selectable=false) {
+    const max=model.jackValue(jack||id+"1"), theta=angle((reading||0)/max);
+    const face=scaleFace(id,highlight, true,selectable);
+    let art=rect(1,1,658,407,20,"#f5f4e9","#adbcc0",2)+face.art;
+    for(let j=1;j<=3;j++){
+      const token=id+j, active=jack===token, x=230+(j-1)*152;
       art+=rect(x-72,355,144,43,9,active?"#ffcf59":"#e0e5e4",active?"#81540a":"#adbcc0");
-      art+=circle(x-51,376,11,ink)+label(x-51,382,"−",19,"white");
-      art+=label(x+13,384,fmt(id,full),23,ink);
+      art+=circle(x-51,376,12,ink,leads[token],4)+label(x-51,382,"−",19,"white");
+      art+=label(x+13,384,fmt(id,model.jackValue(token)),23,ink);
     }
-    const rate=Math.max(0,Math.min(1,(reading||0)/max));
-    art+=line("M330 338L"+pos(rate,298),"#bf321e",4,'opacity=".9"');
+    art+='<g transform="translate(330 338)"><g class="needle" style="transform:rotate('+theta+'deg)">'+
+      line("M0 0V-299","#bc291e",3.6,'opacity=".87"')+"</g></g>";
     art+=circle(330,338,10,ink,"#a8b3b8",2);
     art+=circle(66,377,17,"#b93426")+label(66,385,"＋",22,"white")+label(116,385,"共通",21,ink);
-    return art;
+    return art+face.numerals+face.targets;
   }
-  root.MeterDraw = { fmt, amount, unit, name, bounds, pinAt, meter, scene, symbol, enlarged };
+  root.MeterDraw = { fmt, amount, unit, scale, divisions, rows, leads, wireColors, name, bounds, pinAt, meter, scene, symbol, enlarged };
 })(globalThis);

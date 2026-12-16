@@ -16,11 +16,15 @@
 
 ## 電流計と電圧計のつなぎ方
 
-[最初の課題](./simulators/meter-lab/)　／　[並列の豆電球Bの電流](./simulators/meter-lab/?circuit=parallel&lamp=B)　／　[直列の豆電球Aの電圧](./simulators/meter-lab/?circuit=series&lamp=A&measure=voltage)　／　[自由制作](./simulators/meter-lab/?circuit=free)
+[配線から](./simulators/meter-lab/)　／　[配線済み](./simulators/meter-lab/?start=wired)　／　[自由制作](./simulators/meter-lab/?circuit=free)　／　[電流計の目盛り練習](./simulators/meter-lab/?mode=practice)　／　[電圧計の目盛り練習](./simulators/meter-lab/?mode=practice&measure=voltage)
+
+初めは導線がありません。「配線済み」に切り替えると電池と豆電球がつながった課題を選べます。[並列の豆電球Bの電流](./simulators/meter-lab/?start=wired&circuit=parallel&lamp=B)や[直列の豆電球Aの電圧](./simulators/meter-lab/?start=wired&circuit=series&lamp=A&measure=voltage)からも始められます。
 
 計器を押すか、配線台へドラッグします。導線を外すときは線を押します。つなぐときは丸い端子を2つ押すか、端子から端子までドラッグします。「配線一覧」からも操作できます。スイッチを入れると、指定された豆電球を測れているか確認できます。
 
-各計器の＋端子は共通です。電流計は5 A・500 mA・50 mA、電圧計は300 V・15 V・3 Vの−端子を1つ選びます。別の−端子を押すと導線が移り、スイッチが切れます。「目盛りを拡大」では対応する目盛りを黄色で示します。警告のあとは、配線を残してやり直せます。
+各計器の＋端子は共通です。電流計は5 A・500 mA・50 mA、電圧計は300 V・15 V・3 Vの−端子を1つ選びます。導線の色は計器の端子の縁と同じです。別の−端子を押すと導線が移り、色が変わってスイッチが切れます。警告のあとは、配線を残してやり直せます。
+
+「測定値を表示」のチェックを外し、通電してから「目盛りを拡大」を押します。−端子の値と各段の右端の値を見比べ、外側・中央・内側のどれを読むか選んで数値を入れます。授業の最初から[測定値を隠す](./simulators/meter-lab/?values=hide)こともできます。「目盛り練習」は配線の状態に関係なく、6つの測定範囲を練習できます。
 
 ## オームの法則と水流
 

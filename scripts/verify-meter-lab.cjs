@@ -134,8 +134,10 @@ async function testUI() {
     await p.waitForTimeout(660);
     await p.screenshot({path:path.join(process.env.SIM_RESULTS,label+"-"+name+".png")});
   };
-  const direct=async(q="")=>{
-    const r=await p.goto(url+q);
+  const direct=async(q="",wired=true)=>{
+    const dest=new URL(url+q);
+    if(wired) dest.searchParams.set("start","wired");
+    const r=await p.goto(dest.href);
     assert(r.ok(),String(r.status()));
     assert.match(await p.title(),/電流計と電圧計/);
     await at("#board [data-pin]").first().waitFor();
@@ -186,6 +188,12 @@ async function testUI() {
     await p.waitForURL(u=>u.href.startsWith(url)); await at(".lesson-menu").waitFor({state:"attached"});
     assert.match(await text("question"),/豆電球 A を流れる電流/);
     assert.equal(await at("#board [data-part]").count(),2);
+    assert.equal(await at("#board [data-wire]").count(),0);
+    assert.equal(await at("#task").getAttribute("aria-pressed"),"true");
+    assert.equal(await text("cableTip"),"計器を押して配線台に置きます。導線は押すと外れます。");
+    assert((await at("#cableTip").boundingBox()).y<(await at("#viewport").boundingBox()).y);
+    await shot("start");
+    await click("wired");
     out.fromCatalog=true;
     const circuits={
       single: { A:[0,"PL",300,3] },
@@ -225,6 +233,174 @@ async function testUI() {
     await click("next");
     assert.match(await text("question"),/豆電球 A を流れる電流/);
 
+    // The default has the supplied parts, but no wires. Build all the connections
+    // with real pointer clicks and independently specified circuit topologies.
+    await direct("?values=hide",false);
+    out.bare=[];
+    const wiring={
+      single:["PL AL","AR PR"],
+      series:["PL AL","AR BL","BR PR"],
+      parallel:["PL JL","JL AL","AR KL","JL BL","BR KL","KL PR"],
+      mixed:["PL JL","JL AL","AR BL","BR KL","JL CL","CR KL","KL PR"]
+    };
+    for(const [layout,bulbs] of Object.entries(circuits)) {
+      await click(layout);
+      for(const [lamp,[idx,from,amps,volt]] of Object.entries(bulbs)) {
+        for(const m of ["M","V"]) {
+          await click("reset");await click("target"+lamp);await click(m==="M"?"current":"voltage");
+          assert.equal(await at("[data-wire]").count(),0);
+          await click("add"+m);
+          const poles=wiring[layout].map(edge=>edge.split(" "));
+          if(m==="M") poles.splice(idx,1,[from,"ML"],["M2",lamp+"L"]);
+          else poles.push(["VL",lamp+"L"],["V3",lamp+"R"]);
+          for(const [a,b] of poles) await join(a,b);
+          await click("power");await expectFeedback(/^正解/);
+          assert.equal(await at(".instrument .scale").count(),3);
+          assert.equal(await at(".instrument .lit").count(),0);
+          assert.equal(await at(".instrument .tick").count(),3*(m==="M"?51:31));
+          await dial(m,m==="M"?amps/500:volt/3);
+          assert.equal(await text("read"+m),"測定値は非表示");
+          assert.doesNotMatch(await text("guide"),/\d\s*(?:mA|A|V)/);
+          out.bare.push([layout,lamp,m]);
+        }
+      }
+    }
+    assert.equal(out.bare.length,16);
+    await click("next");
+    assert.equal(await at("[data-wire]").count(),0);
+    await click("hint");await click("addM");await click("hint");await click("hint");
+    assert.equal(await at("[data-pin].hint").count(),2);
+    await join("PL","ML"); await join("AL","M2");await join("PR","AR");
+    await click("power");await expectFeedback(/^正解/);
+    await click("wired");assert.equal(await at("[data-wire]").count(),2);
+    await click("task");assert.equal(await at("[data-wire]").count(),3);
+    await click("power");await expectFeedback(/^正解/);
+    await click("showValues");assert.equal(await text("readM"),"300 mA");
+    await click("showValues");assert.equal(await text("stateText"),"通電中");
+    const wireTone=async t=>{
+      const q=at('[data-wire]').filter({has:p.locator("title").filter({hasText:t})});
+      return q.first().locator(".jacket").first().getAttribute("stroke");
+    };
+    const mColors=[await wireTone("電流計 ＋"),await wireTone("電流計 − 500 mA")];
+    await at(jack("M1")).click();mColors.push(await wireTone("電流計 − 5 A"));
+    await at(jack("M3")).click();mColors.push(await wireTone("電流計 − 50 mA"));
+    assert.equal(new Set(mColors).size,4);
+    await click("power");await at("#alert").waitFor();
+    assert.doesNotMatch(await text("reason"),/300/);
+    await at("#alert [data-close]").click();
+    await p.waitForFunction(()=>document.getElementById("lab").dataset.trip==="false");
+    await at(jack("M2")).click();
+    await click("addV");await join("VL","AL");await join("V3","AR");
+    const vColors=[await wireTone("電圧計 ＋"),await wireTone("電圧計 − 3 V")];
+    await at(pin("V1")).click();vColors.push(await wireTone("電圧計 − 300 V"));
+    await at(pin("V2")).click();vColors.push(await wireTone("電圧計 − 15 V"));
+    assert.equal(new Set(vColors).size,4);
+    out.jacket={mColors,vColors};
+    await click("undo");assert.equal(await wireTone("電圧計 − 300 V"),vColors[2]);
+    await click("redo");assert.equal(await wireTone("電圧計 − 15 V"),vColors[3]);
+    await click("power");await expectFeedback(/^正解/);
+    await shot("concealed");
+
+    const chooseRow=n=>at('[data-row="'+n+'"]').click();
+    const submit=async s=>{await at("#answer").fill(s);await click("checkAnswer");};
+    const unlabeled=async()=>{
+      assert.equal(await at("#bigDial .scale").count(),3);
+      assert.equal(await at("#bigDial .lit").count(),0);
+      assert.equal(await at("#answer").inputValue(),"");
+      assert(await at("#answer").isDisabled());
+      assert.doesNotMatch(await text("scaleCaption")+await text("scaleNote"),/外側|中央|内側|計算値|正解/);
+      assert.equal(await at("#board .lit").count(),0);
+      assert.equal(await text("readM"),"測定値は非表示");
+      assert.equal(await text("readV"),"測定値は非表示");
+      assert.doesNotMatch(await text("guide"),/\d\s*(?:mA|A|V)/);
+    };
+    await click("lens");await unlabeled();
+    await shot("read-live");
+    await click("checkAnswer");assert.match(await text("judge"),/先に/);
+    await chooseRow(1);
+    assert.equal(await text("answerUnit"),"A");
+    await submit("3");assert.match(await text("judge"),/もう一度/);
+    await chooseRow(2);
+    assert.equal(await text("answerUnit"),"mA");
+    for(const s of ["","NaN","-1","3e2","30x","<a>","12.3.4"]) {
+      await submit(s);assert.match(await text("readReason"),/数字で/);
+    }
+    await submit("290");assert.match(await text("readReason"),/10 mA/);
+    await submit("３００");assert.match(await text("judge"),/正解.*中央.*300 mA/);
+    assert.match(await text("readReason"),/10 mA × 30 ＝ 300 mA/);
+    assert.equal(await at("#bigDial .lit").getAttribute("data-scale"),"M2");
+    await click("newProblem");await unlabeled();
+    await click("showV");await unlabeled();
+    await chooseRow(2);await submit("3");assert.match(await text("judge"),/正解.*中央.*3 V/);
+    assert.match(await text("readReason"),/0.5 V × 6 ＝ 3 V/);
+    await at("#scaleView [data-close]").click();
+    assert.equal(await text("readV"),"測定値は非表示");
+    await click("showValues");await click("lens");
+    assert.match(await text("scaleNote"),/300 mA/);
+    await click("tryReading");await unlabeled();
+    await click("reveal");assert.match(await text("judge"),/答え.*中央.*300 mA/);
+    await p.keyboard.press("Escape");
+    await at("#scaleView").waitFor({state:"hidden"});
+    await p.waitForFunction(()=>document.querySelector("#readM").textContent==="300 mA");
+    assert.equal(await text("readV"),"3 V");
+    assert.equal(await text("stateText"),"通電中");
+    await shot("connected");
+    await click("practice");await unlabeled();
+    await shot("practice");
+    const mid=await at("[data-pick-scale=M2]").evaluate(el=>{
+      const t=el.getPointAtLength(el.getTotalLength()*.5).matrixTransform(el.getScreenCTM());
+      return [t.x,t.y];
+    });
+    await p.mouse.click(...mid);
+    assert.equal(await at("[data-row='2']").getAttribute("aria-pressed"),"true");
+    await at("#answer").fill("320");
+    await at("#answer").press("Enter");
+    assert.match(await text("judge"),/正解.*中央.*320 mA/);
+    await shot("answer");
+    await click("closeDial");
+    assert.equal(await at("[data-wire]").count(),5);
+    assert.equal(await text("stateText"),"通電中");
+    out.actualReading=true;
+    // Read the pointer geometrically. The expected value does not use the UI's answer string.
+    out.practice=[];
+    await direct("?mode=practice",false);
+    for(const id of ["M","V"]) {
+      await click("show"+id);
+      const limits=id==="M"?[5,500,50]:[300,15,3], marks=id==="M"?50:30;
+      for(let i=0;i<3;i++){
+        if(i)await click("newProblem");
+        await unlabeled();
+        const theta=await at("#bigDial .needle").evaluate(el=>parseFloat(el.style.transform.slice(7)));
+        const pos=(theta+53)*marks/106;
+        assert(Math.abs(pos-Math.round(pos))<.001);
+        const caption=await text("scaleCaption");
+        const range=Number(caption.match(/端子 (\d+)/)[1]),row=1+limits.indexOf(range);
+        const unit=id==="V"?"V":row===1?"A":"mA";
+        const v=Number((Math.round(pos)*range/marks).toFixed(3));
+        await chooseRow(row);
+        assert.equal(await text("answerUnit"),unit);
+        await submit(String(v));
+        assert.match(await text("judge"),/^正解/);
+        assert.equal(await at("#bigDial .lit").getAttribute("data-scale"),id+row);
+        out.practice.push([id,row,v,unit]);
+      }
+    }
+    assert.equal(new Set(out.practice.map(([a,b])=>a+b)).size,6);
+    await click("closeDial");
+    await direct("?circuit=series&values=hide");
+    await at("#valueB").selectOption("20");
+    await at("#valueP").selectOption("1.5");
+    await click("addM");await cut(0);await join("ML","PL");await join("M3","AL");
+    await click("power");await expectFeedback(/^正解/);await dial("M",1);
+    await click("lens");await chooseRow(3);await submit("50");assert.match(await text("judge"),/正解.*50 mA/);
+    await click("closeDial");await at("#valueA").selectOption("15");
+    await click("power");await click("lens");
+    await chooseRow(3);await submit("43");assert.match(await text("judge"),/段は正解/);
+    await submit("42.9");assert.match(await text("judge"),/正解.*約 42.9 mA/);
+    assert.match(await text("readReason"),/計算値は 42.857 mA/);
+    await click("closeDial");
+    out.estimates=true;
+
     // Direct links, actual needle travel, range changes and fixing faults.
     await direct();
     await click("hint");await expectFeedback(/直列/);
@@ -262,6 +438,9 @@ async function testUI() {
     await click("addV");await join("VL","AL");await join("V1","AR");await click("power");
     await dial("V",.01);out.ranges.push("300 V");
     await click("lens");assert.match(await text("scaleNote"),/1目盛り未満/);
+    await click("tryReading");await unlabeled();await chooseRow(1);await click("reveal");
+    assert.match(await text("readReason"),/1目盛り未満/);
+    await click("closeDial");await click("lens");
     await click("showM");assert.match(await text("scaleTitle"),/電流計/);
     await click("showV");assert.match(await text("scaleCaption"),/300 V/);
     await at("#scaleView [data-close]").click();
@@ -309,7 +488,7 @@ async function testUI() {
     assert.equal(await at("[data-part=M]").count(),0);
     assert.equal(await at("[data-wire]").count(),3);
     await click("undo");await click("power");assert.equal(await text("readM"),"150 mA");
-    await click("task"); assert.equal(await at("#parallel").getAttribute("aria-pressed"),"true");
+    await click("wired"); assert.equal(await at("#parallel").getAttribute("aria-pressed"),"true");
     await click("free");assert.equal(await at("[data-wire]").count(),5);
     out.free=true;
 
@@ -351,20 +530,28 @@ async function testUI() {
     watch(touch);
     await touch.goto(url);
     const tap=sel=>touch.locator(sel).tap();
-    await tap("#parallel");await tap("#targetB");await tap("#voltage");await tap("#addV");
+    await tap("#wired");await tap("#parallel");await tap("#targetB");await tap("#voltage");await tap("#addV");
     await tap(pin("BL"));await tap(jack("VL"));await tap(jack("V3"));await tap(pin("BR"));await tap("#power");
     assert.match(await touch.locator("#feedback").innerText(),/^正解/);
     assert.equal(await touch.locator(".moving").count(),0);
     await tap("#rangeV [data-jack=V2]");await tap("#power");
     assert.equal(await touch.locator("#readV").textContent(),"3 V");
+    await tap("#showValues");await tap("#lens");
+    await tap("[data-row='2']");await touch.locator("#answer").fill("３．０");await tap("#checkAnswer");
+    assert.match(await touch.locator("#judge").innerText(),/正解.*3 V/);
+    await tap("#closeDial");assert.equal(await touch.locator("#readV").textContent(),"測定値は非表示");
     await tap(pin("PL"));await tap(pin("PR"));await tap("#power");
     await touch.locator("#alert").waitFor();
     assert.match(await touch.locator("#alertTitle").innerText(),/ショート/);
     await tap("#alert [data-close]");await touch.close();
     out.touch=true;
     await p.setViewportSize({width:1280,height:780});
-    await direct("?circuit=__proto__&measure=bad&lamp=%3Csvg%3E");
+    await direct("?circuit=__proto__&measure=bad&lamp=%3Csvg%3E&start=no&values=no&mode=no",false);
     assert.equal(await at("#single").getAttribute("aria-pressed"),"true");
+    assert.equal(await at("[data-wire]").count(),0);
+    assert.equal(await at("#showValues").isChecked(),true);
+    assert.equal(await at("#scaleView").isVisible(),false);
+    await click("wired");
     await at(pin("AL")).click();await at(pin("AL")).click();
     await join("PL","AL"); assert.equal(await at("[data-wire]").count(),2);
     await expectFeedback(/接続済み/);await click("cancel");
@@ -373,7 +560,8 @@ async function testUI() {
     out.rejected=true;
     assert.deepEqual(out.errors,[]);assert.deepEqual(out.warnings,[]);
     out.pass=true;
-    console.log("Meter lab UI OK",out.engine,out.tasks.length,"tasks",out.faults.length,"fault checks",out.sizes.length,"viewports");
+    console.log("Meter lab UI OK",out.engine,out.tasks.length,"wired",out.bare.length,"unwired",out.practice.length,
+      "ranges",out.faults.length,"fault checks",out.sizes.length,"viewports");
   } finally {
     dump(label+"-meter-lab",out);
     if(!out.pass) {
