@@ -620,6 +620,40 @@ async function testUI() {
     assert.equal(await touch.locator(".moving").count(),0);
     await tap("#rangeV [data-jack=V2]");await tap("#power");
     assert.equal(await touch.locator("#readV").textContent(),"3 V");
+    // A tap or a mouse drag does not exercise the browser's native touch
+    // panning threshold. Cross it while keeping the live parallel circuit.
+    if(b.browserType().name()==="chromium"){
+      const client=await touch.context().newCDPSession(touch);
+      const swipe=async(id,dx,dy,cancel=false)=>{
+        const part=touch.locator("[data-part="+id+"]");
+        await part.scrollIntoViewIfNeeded();
+        const before=await part.getAttribute("transform");
+        const [x,y,a,d,scroll]=await part.evaluate(g=>{
+          const m=g.getScreenCTM();
+          return [m.e,m.f,m.a,m.d,window.scrollY];
+        });
+        const send=(type,k)=>client.send("Input.dispatchTouchEvent",{type,touchPoints:
+          k==null?[]:[{x:x+a*dx*k,y:y+d*dy*k,id:1,radiusX:3,radiusY:3}]});
+        await send("touchStart",0);
+        for(let i=1;i<=6;i++)await send("touchMove",i/6);
+        await touch.waitForFunction(([key,old])=>
+          document.querySelector("[data-part="+key+"]").getAttribute("transform")!==old,[id,before]);
+        await send(cancel?"touchCancel":"touchEnd");
+        await touch.waitForFunction(([key,old,revert])=>
+          (document.querySelector("[data-part="+key+"]").getAttribute("transform")===old)===revert,
+          [id,before,cancel]);
+        assert.equal(await touch.evaluate(()=>window.scrollY),scroll);
+        assert.equal(await touch.locator("#readV").textContent(),"3 V");
+        assert.equal(await touch.locator("#power").getAttribute("aria-checked"),"true");
+        assert.equal(await touch.locator("[data-wire]").count(),8);
+        assert.equal(await touch.locator("dialog[open]").count(),0);
+      };
+      await swipe("P",-110,0,true);
+      await swipe("P",-110,0);await swipe("B",48,0);await swipe("V",15,75);
+      await client.detach();
+      await tap("#arrange");
+      out.touchDrag=true;
+    }
     await tap("#showValues");await tap("#lens");
     await tap("[data-row='2']");await touch.locator("#answer").fill("３．０");await tap("#checkAnswer");
     assert.match(await touch.locator("#judge").innerText(),/正解.*3 V/);

@@ -541,6 +541,12 @@
     }
     return found;
   }
+  // An SVG group with touch-action:none can still lose its pointer to page
+  // panning. Reserve only one-finger gestures starting on an interactive item.
+  board.addEventListener("touchstart",e=>{
+    if(e.cancelable && e.touches.length===1 && e.target.closest(pickSelector))
+      e.preventDefault();
+  },{passive:false});
   board.addEventListener("pointerdown",e=>{
     const item=e.target.closest(pickSelector);
     if(!item) {
