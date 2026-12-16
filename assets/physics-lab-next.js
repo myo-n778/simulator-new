@@ -1486,8 +1486,7 @@
     canvas.addEventListener("pointermove", event => { if (!view.dragging) return; view.panX += event.clientX - view.pointerX; view.panY += event.clientY - view.pointerY; view.pointerX = event.clientX; view.pointerY = event.clientY; render(); });
     const endDrag = () => { view.dragging = false; canvas.dataset.dragging = "false"; };
     canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointercancel", endDrag);
-    window.PhysicsSimShell.observeLab?.(root);
-    new ResizeObserver(render).observe(canvas);
+    window.PhysicsSimShell.observeLab(root,render);
 
     function animate(now) {
       const delta = Math.min(.05, Math.max(0, (now - lastFrame) / 1000));

@@ -82,7 +82,9 @@ function traceBounds(canvas, ink) {
 async function checkSpecial(page, v) {
   const el=s=>page.locator(s);
   const wait=ms=>page.waitForTimeout(ms);
-  if (v.id==="electromagnetic-induction") {
+  // These controls belong to the original 2D pages only. The 3D versions
+  // use their own canvases and take part in the generic capture test.
+  if (v.key==="electromagnetic-induction") {
     const canvas=el(".lab-canvas");
     const a=await canvas.evaluate(traceBounds,"emf");
     await el("#condition-turns").fill("200");
@@ -90,20 +92,20 @@ async function checkSpecial(page, v) {
     assert(a.height>.2 && Math.abs(b.height/a.height-2)<.08,"coil on main graph "+JSON.stringify([a,b]));
     return {a,b};
   }
-  if (v.id==="ac-circuit") {
+  if (v.key==="ac-circuit") {
     await el("#condition-voltage").fill("48");
     const amps=Number.parseFloat(await el(".lab-readout strong").nth(3).innerText());
     assert(Math.abs(amps-48/Math.hypot(20,10*Math.PI-200/Math.PI))<.00051);
     return {amps};
   }
-  if (v.id==="radioactive-decay") {
+  if (v.key==="radioactive-decay") {
     await el('[data-action=step]').click();
     assert.match(await el(".lab-status").innerText(),/24\.2 s/);
     await el('[data-action=reset]').click();
     await el("#condition-halfLife").fill("22");
     return {remaining:await el(".lab-readout strong").nth(1).innerText()};
   }
-  if (v.id==="photoelectric-effect") {
+  if (v.key==="photoelectric-effect") {
     const emission=()=>el(".lab-readout strong").last().innerText();
     assert.equal(await emission(),"あり");
     await el("#condition-frequency").fill("4");
@@ -383,6 +385,13 @@ async function check(browser,v) {
       if (width===1280) row.captions=await compare(page,v,row.model);
       if (width===390) {
         if (row.model) {
+          await page.waitForFunction(()=>{
+            const images=[...document.querySelectorAll(".lab-compare-pair canvas")];
+            const scale=Math.min(devicePixelRatio || 1,2);
+            return images.length===2 && images.every(canvas=>canvas.clientWidth>0 &&
+              Math.abs(canvas.width/scale-canvas.clientWidth)<=1 &&
+              Math.abs(canvas.height/scale-canvas.clientHeight)<=1);
+          });
           const pair=page.locator(".lab-compare-pair");
           const stats=await pair.evaluate(n=>{
             const [a,b]=n.querySelectorAll("figure");

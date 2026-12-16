@@ -1503,8 +1503,7 @@
       requestAnimationFrame(animate);
     }
 
-    window.PhysicsSimShell.observeLab?.(root);
-    new ResizeObserver(render).observe(canvas);
+    window.PhysicsSimShell.observeLab(root,render);
     reset();
     requestAnimationFrame(animate);
   }

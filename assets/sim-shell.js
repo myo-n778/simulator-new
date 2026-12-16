@@ -52,17 +52,34 @@
     document.body.prepend(header);
   }
 
-  function observeLab(root) {
+  function observeLab(root, redraw) {
     const panel = root.querySelector(".lab-panel");
     const head = root.querySelector(".lab-stage-head");
-    // The rail can grow when a label wraps or the experiment changes.
-    // Measure on resize only, never during scrolling or each animation frame.
-    const observer = new ResizeObserver(() => {
-      root.style.setProperty("--panel-height", panel.offsetHeight + "px");
-      root.style.setProperty("--head-height", head.offsetHeight + "px");
+    const pair = root.querySelector(".lab-compare-pair");
+    // Drawing changes the height of the auto-sized previews. Never change
+    // that height from inside the callback that is observing those previews.
+    let frame=0, pairWidth=-1;
+    const observer = new ResizeObserver(entries => {
+      let changed=false;
+      for (const entry of entries) {
+        if (entry.target===pair) {
+          if (pairWidth===entry.contentRect.width) continue;
+          pairWidth=entry.contentRect.width;
+        }
+        changed=true;
+      }
+      if (!changed || frame) return;
+      frame=requestAnimationFrame(() => {
+        frame=0;
+        root.style.setProperty("--panel-height", panel.offsetHeight + "px");
+        root.style.setProperty("--head-height", head.offsetHeight + "px");
+        redraw?.();
+      });
     });
     observer.observe(panel);
     observer.observe(head);
+    observer.observe(root.querySelector(".lab-canvas"));
+    if (pair) observer.observe(pair);
   }
 
   // Pair the caption with the control itself. An implicit label around
@@ -158,7 +175,6 @@
     describe(false);
     mode.addEventListener("change", () => { displayMode(); redraw(); });
     drawings.addEventListener("toggle", redraw);
-    new ResizeObserver(() => { if (drawings.open) redraw(); }).observe(pair);
     root.querySelector("[data-action=reset]").addEventListener("click", () => {
       reference = {...initial}; lastConditions = ""; describe(false);
       mode.value="pair"; displayMode();
