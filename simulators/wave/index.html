@@ -45,41 +45,48 @@
 <div class="wrap">
   <!-- Control panel -->
   <section class="card">
-    <div class="head"><span class="dot"></span><h1>進行波（x–yグラフ, 時間発展）</h1></div>
+    <div class="head"><span class="dot"></span><h1>進行波の条件</h1></div>
     <div class="controls">
+      <div class="actions">
+        <button id="play">▶ 再生</button>
+        <button id="pause">⏸ 一時停止</button>
+        <button id="reset">時刻を戻す</button>
+        <span class="live" id="timeLabel">t = 0.00</span>
+      </div>
+
       <div class="row">
         <label for="A">A（振幅）</label>
         <input id="A" type="range" min="0" max="5" step="0.01" value="1">
-        <input id="A_num" type="number" min="0" max="5" step="0.01" value="1">
+        <input id="A_num" aria-label="振幅 A" type="number" min="0" max="5" step="0.01" value="1">
       </div>
       <div class="row">
         <label>ω（角周波数）</label>
-        <div class="tiny" style="grid-column:2 / span 2">2π（固定）</div>
+        <div class="tiny" style="grid-column:2 / span 2"><output id="angular"></output></div>
       </div>
       <div class="row">
         <label for="T">T（周期）</label>
         <input id="T" type="range" min="0.1" max="10" step="0.01" value="1">
-        <input id="T_num" type="number" min="0.1" max="10" step="0.01" value="1">
+        <input id="T_num" aria-label="周期 T" type="number" min="0.1" max="10" step="0.01" value="1">
       </div>
       <div class="row">
         <label for="lambda">λ（波長）</label>
         <input id="lambda" type="range" min="0.1" max="20" step="0.01" value="2">
-        <input id="lambda_num" type="number" min="0.1" max="20" step="0.01" value="2">
+        <input id="lambda_num" aria-label="波長 λ" type="number" min="0.1" max="20" step="0.01" value="2">
       </div>
       <div class="row">
         <label for="domain">x範囲L（右端）</label>
         <input id="domain" type="range" min="1" max="50" step="1" value="10">
-        <input id="domain_num" type="number" min="1" max="50" step="1" value="10">
+        <input id="domain_num" aria-label="x 範囲の右端 L" type="number" min="1" max="50" step="1" value="10">
       </div>
       <div class="row">
         <label for="points">点数</label>
         <input id="points" type="range" min="50" max="2000" step="10" value="600">
-        <input id="points_num" type="number" min="50" max="2000" step="10" value="600">
+        <input id="points_num" aria-label="描画点数" type="number" min="50" max="2000" step="10" value="600">
       </div>
       <div class="row">
         <label for="speed">再生速度</label>
         <input id="speed" type="range" min="0" max="3" step="0.01" value="1">
-        <input id="speed_num" type="number" min="0" max="3" step="0.01" value="1">
+        <input id="speed_num" aria-label="再生速度" type="number" min="0" max="3" step="0.01" value="1">
       </div>
 
       <div class="stats">
@@ -96,26 +103,24 @@
       <div class="row">
         <label for="markerX">観測点 x（青玉）</label>
         <input id="markerX" type="number" step="0.01" value="0.50">
-        <div class="tiny">範囲は表示内に自動クランプ</div>
+        <div class="tiny">横軸の範囲内に調整</div>
       </div>
 
-      <div class="actions">
-        <button id="play">▶ 再生</button>
-        <button id="pause">⏸ 一時停止</button>
-        <button id="reset">↺ リセット</button>
-        <span class="live" id="timeLabel">t = 0.00</span>
-      </div>
       <div class="tiny">式：y = A · sin[ 2π · ( t/T − x/λ ) ]（yは変位, xは位置, tは時間, Aは振幅, Tは周期, λは波長）</div>
       <div class="tiny">表示レンジは x∈[−0.1L, L]。x=0は左端より少し右。赤玉はx=0、青玉は任意のxの変位。</div>
     </div>
-    <div class="foot">マウスホイールでズーム（scrollZoom有効）、ドラッグでパン、ダブルクリックでリセット。</div>
+    <div class="foot">図をドラッグすると表示位置を変えられます。ダブルクリックで表示範囲を戻せます。</div>
   </section>
 
   <!-- Plot -->
-  <section class="card">
-    <div class="head"><span class="dot"></span><h1>可視化</h1></div>
-    <div id="plot" class="plot"></div>
-    <div class="foot">赤玉: y(0,t) / 青玉: y(x_mark,t)。数値はパネルで調整。</div>
+  <section class="card wave-plot">
+    <div class="head">
+      <label for="waveScale">縦軸</label>
+      <select id="waveScale"><option value="fixed">固定（±5.5）</option><option value="auto">自動</option></select>
+      <output id="observedY"></output>
+    </div>
+    <div id="plot" class="plot" role="img" aria-label="横軸は位置、縦軸は変位。赤は原点、青は観測点"></div>
+    <div class="foot">縦軸を固定すると振幅を同じ目盛りで比べられます。自動にすると小さな波も拡大します。</div>
   </section>
 </div>
 
@@ -147,11 +152,18 @@
   function q(sel){return document.querySelector(sel)}
   function link(range, box){
     const sync = () => { box.value = range.value; updateStats(); draw(); };
-    const syncBack = () => { range.value = box.value; updateStats(); draw(); };
+    const syncBack = () => {
+      if (!Number.isFinite(box.valueAsNumber)) return;
+      range.value = box.value; updateStats(); draw();
+    };
+    box.addEventListener('change', () => { box.value = range.value; });
     range.addEventListener('input', sync);
     box.addEventListener('input', syncBack);
   }
 
+  const scale = q('#waveScale');
+  const observedY = q('#observedY');
+  scale.addEventListener('change', draw);
   const state = {
     t: 0,
     playing: false
@@ -165,36 +177,11 @@
   els.pause.addEventListener('click', ()=>{
     state.playing = false;
   });
-  els.reset.addEventListener('click', ()=>{ state.t = 0; draw(); });
+  els.reset.addEventListener('click', ()=>{ state.t = 0; state.playing = false; draw(); });
 
   // marker input
   els.markerX.addEventListener('input', draw);
 
-  // react to inputs
-  ['A','T','lambda','domain','points'].forEach(k=>{
-    els[k].addEventListener('input', ()=>{ updateStats(); draw(); });
-    els[k + '_num'].addEventListener('input', ()=>{ updateStats(); draw(); });
-  });
-
-  // initial plot
-  let initialized = false;
-  function ensurePlot(){
-    if(initialized) return;
-    const layout = {
-      margin:{l:50,r:20,t:10,b:45},
-      paper_bgcolor:'#121933',
-      plot_bgcolor:'#0b1020',
-      dragmode:'pan',
-      xaxis:{title:'x（位置）',gridcolor:'rgba(255,255,255,.08)',zerolinecolor:'rgba(255,255,255,.25)'},
-      yaxis:{title:'y（変位）',gridcolor:'rgba(255,255,255,.08)',zerolinecolor:'rgba(255,255,255,.25)'},
-      showlegend:false
-    };
-    const config = {displaylogo:false,responsive:true,scrollZoom:true};
-    Plotly.newPlot(els.plot, [emptyTrace(), dotTrace(0,0,'#ff4d6d'), dotTrace(0,0,'#4da3ff')], layout, config);
-    initialized = true;
-  }
-
-  function emptyTrace(){ return {x:[0], y:[0], mode:'lines'}; }
   function dotTrace(x,y,color){
     return {x:[x], y:[y], mode:'markers', marker:{size:10, color:color}, hoverinfo:'skip'};
   }
@@ -236,27 +223,31 @@
     const lambda = +els.lambda.value;
     const f = 1/ T;
     const v = lambda / T;
+    q('#angular').textContent = (2 * Math.PI * f).toFixed(2) + ' rad/s';
     els.fReadout.textContent = `${f.toFixed(2)} Hz`;
     els.vReadout.textContent = `${v.toFixed(2)} u/s`;
   }
 
   function draw(){
-    ensurePlot();
     const d = generateData();
     els.timeLabel.textContent = `t = ${state.t.toFixed(2)}`;
+    const fixed = scale.value === 'fixed';
+    const narrow = els.plot.clientWidth < 500;
     const traces = [
-      {x: d.x, y: d.y, mode:'lines'},
-      dotTrace(0, d.y0, '#ff4d6d'),
-      dotTrace(d.mx, d.my, '#4da3ff')
+      {x:d.x, y:d.y, name:'進行波', mode:'lines', line:{color:'#6bdaff',width:2.4}},
+      {...dotTrace(0,d.y0,'#ff788b'),name:'原点'},
+      {...dotTrace(d.mx,d.my,'#4da3ff'),name:'観測点'}
     ];
+    observedY.textContent = '観測点の変位 ' + d.my.toFixed(2);
+    const axis = {gridcolor:'#2c3c60',zerolinecolor:'#9baeca',automargin:true};
     Plotly.react(els.plot, traces, {
-      margin:{l:50,r:20,t:10,b:45},
-      paper_bgcolor:'#121933',
-      plot_bgcolor:'#0b1020',
-      dragmode:'pan',
-      xaxis:{title:'x（位置）',range:[d.left, d.right],gridcolor:'rgba(255,255,255,.08)',zerolinecolor:'rgba(255,255,255,.25)'},
-      yaxis:{title:'y（変位）',gridcolor:'rgba(255,255,255,.08)',zerolinecolor:'rgba(255,255,255,.25)'}
-    }, {displaylogo:false,responsive:true,scrollZoom:true});
+      margin:{l:narrow?42:58,r:14,t:42,b:44},
+      font:{size:narrow?12:14,color:'#e2ebff'}, paper_bgcolor:'#121933',
+      plot_bgcolor:'#0b1020', dragmode:'pan',
+      legend:{orientation:'h',x:.5,xanchor:'center',y:1.02,yanchor:'bottom',font:{size:narrow?12:14}},
+      xaxis:{...axis,title:'x（位置）',range:[d.left,d.right]},
+      yaxis:{...axis,title:'y（変位）',...(fixed?{autorange:false,range:[-5.5,5.5],dtick:narrow?2:1,fixedrange:true}:{autorange:true})}
+    }, {displaylogo:false,responsive:true,displayModeBar:false,scrollZoom:false});
   }
 
   const clock = new PhysicsSimClock.FixedStepClock({
@@ -267,12 +258,12 @@
       state.t += dt * speed;
     },
     onRender(){
-      draw();
+      if(state.playing) draw();
     }
   });
 
   // start
-  ensurePlot();
+  new ResizeObserver(draw).observe(els.plot);
   updateStats();
   draw();
   clock.start();

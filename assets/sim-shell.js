@@ -65,84 +65,205 @@
     observer.observe(head);
   }
 
+  // Pair the caption with the control itself. An implicit label around
+  // <output> and <input> points to the output, which is also labelable.
+  function bindControl(field, input, caption, output, control) {
+    input.id = "condition-" + control.key;
+    caption.htmlFor = input.id;
+    output.htmlFor.add(input.id);
+    input.setAttribute("aria-label", control.label);
+    caption.addEventListener("click", () => input.focus({ preventScroll: true }));
+    field.append(input);
+  }
+
+  function conditionValue(control, value) {
+    if (control.type === "select") {
+      const option = control.options.find(([key]) => String(key) === String(value));
+      return option ? option[1] : String(value);
+    }
+    return String(value) + (control.unit || "");
+  }
+
+  const setText = (node, value) => {
+    if (node.textContent !== value) node.textContent = value;
+  };
+
+  function updateReadouts(container, metrics) {
+    while (container.children.length > metrics.length) container.lastChild.remove();
+    metrics.forEach(({label, value}, i) => {
+      let row = container.children[i];
+      if (!row) {
+        row = document.createElement("div");
+        row.className = "lab-readout";
+        row.append(document.createElement("span"), document.createElement("strong"));
+        container.append(row);
+      }
+      setText(row.firstChild, label);
+      setText(row.lastChild, String(value));
+    });
+  }
+
   function conditionComparison(root, scenario, state, redraw) {
-    const section = document.createElement("section");
-    section.className = "lab-comparison";
-    const button = document.createElement("button");
-    button.type = "button"; button.textContent = "今の条件を比較の基準にする";
-    const description = document.createElement("p");
-    const drawings=document.createElement("details"), summary=document.createElement("summary");
-    summary.textContent="基準と現在の図を並べる";
-    const pair=document.createElement("div"); pair.className="lab-compare-pair";
-    const previews=["基準の条件","現在の条件"].map(name=>{
-      const figure=document.createElement("figure"), caption=document.createElement("figcaption"), canvas=document.createElement("canvas");
-      canvas.setAttribute("aria-label",name+"の図"); caption.textContent=name;
-      figure.append(caption,canvas); pair.append(figure); return canvas;
+    const make = (tag, className, text) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text) node.textContent = text;
+      return node;
+    };
+    const section = make("section", "lab-comparison");
+    const save = make("button", "", "今の条件を比較の基準にする");
+    save.type = "button";
+    const description = make("p");
+    const drawings = make("details");
+    const summary = make("summary", "", "基準と現在の図を比べる");
+    const mode = make("select", "lab-compare-mode");
+    mode.setAttribute("aria-label", "比較図の表示");
+    for (const [value, text] of [["pair","2枚を並べる"],["before","基準を拡大"],["after","現在を拡大"]]) {
+      mode.add(new Option(text, value));
+    }
+    const pair = make("div", "lab-compare-pair");
+    const previews = ["基準", "現在"].map((name, index) => {
+      const figure = make("figure");
+      const title = make("strong"), result = make("span"), caption = make("figcaption");
+      const canvas = make("canvas");
+      canvas.setAttribute("role","img");
+      canvas.setAttribute("aria-label",name+"の条件の図");
+      caption.append(title, result);
+      figure.append(caption,canvas);
+      pair.append(figure);
+      return { name, figure, title, result, canvas };
     });
-    drawings.append(summary,pair);
-    drawings.addEventListener("toggle",redraw);
-    const rows = document.createElement("div");
-    section.append(button, description, drawings, rows);
+    const rows = make("div","lab-compare-rows");
+    const change = make("p","lab-compare-change");
+    drawings.append(summary,mode,pair);
+    section.append(save,description,change,drawings,rows);
     root.querySelector(".lab-readouts").after(section);
-    const initial={...state};
-    const describe = saved => "棒の灰色は"+(saved?"記録した条件":"初期条件")+"、青色は現在の条件です。物理量ごとに同じ目盛りで比べます。"+(scenario.timeRelevant?"左右の図は同じ時刻を示します。":"");
-    description.textContent=describe(false);
-    let reference = { ...state }, lastSignature = "", active = false;
-    root.querySelector("[data-action=reset]").addEventListener("click",()=>{
-      reference={...initial}; lastSignature=""; active=false; rows.replaceChildren(); description.textContent=describe(false);
+    const subtitle = root.querySelector(".lab-stage-note"), original = subtitle.textContent;
+    subtitle.title = original;
+    const inputs = new Map(scenario.controls.map(c => [c.key,document.getElementById("condition-"+c.key)]));
+    // Observation time is shared. t/τ is derived from this time, not a setting to save.
+    const controls = scenario.controls.filter(c => !(scenario.tau && c.key === "ratio"));
+    const initial = {...state};
+    let reference = {...initial}, lastRows = "", lastConditions = "", changed = [];
+    function describe(saved) {
+      description.textContent = (saved ? "基準を記録しました。" : "初めは初期条件が基準です。") +
+        "灰色は基準、青は現在の値です。" +
+        (scenario.timeRelevant ? (scenario.duration ? "同じ時刻で比べ、先に終わった図は終了時で止めます。" : "同じ経過時間で比べます。") : "");
+    }
+    function displayMode() {
+      pair.dataset.mode = mode.value;
+      previews[0].figure.hidden = mode.value === "after";
+      previews[1].figure.hidden = mode.value === "before";
+    }
+    describe(false);
+    mode.addEventListener("change", () => { displayMode(); redraw(); });
+    drawings.addEventListener("toggle", redraw);
+    new ResizeObserver(() => { if (drawings.open) redraw(); }).observe(pair);
+    root.querySelector("[data-action=reset]").addEventListener("click", () => {
+      reference = {...initial}; lastConditions = ""; describe(false);
+      mode.value="pair"; displayMode();
     });
-    button.addEventListener("click", () => {
-      reference = { ...state }; active = false; rows.replaceChildren(); lastSignature = "";
-      description.textContent=describe(true); redraw();
+    save.addEventListener("click", () => {
+      reference = {...state}; lastConditions = ""; describe(true); redraw();
     });
-    return function update(result, time, width, height, draw) {
-      const metrics=result.metrics;
-      let referenceResult;
-      if (drawings.open) {
-        referenceResult=scenario.calc(reference,time);
-        previews.forEach((canvas,index)=>{
-          const pixels=Math.max(1,Math.round(canvas.clientWidth*(window.devicePixelRatio||1)));
-          const targetH=Math.max(1,Math.round(pixels*height/width));
-          if(canvas.width!==pixels || canvas.height!==targetH){canvas.width=pixels;canvas.height=targetH;}
-          const ctx=canvas.getContext("2d"); ctx.save();ctx.setTransform(pixels/width,0,0,targetH/height,0,0);
-          draw(ctx,width,height,index?state:reference,time,index?result:referenceResult); ctx.restore();
-        });
+    function updateConditions() {
+      const key = JSON.stringify(controls.map(c => state[c.key]));
+      if (key === lastConditions) return;
+      lastConditions = key;
+      const enabled = c => scenario.available?.(state,c.key) !== false;
+      changed = controls.filter(c => enabled(c) && state[c.key] !== reference[c.key]);
+      for (const c of controls) {
+        const input = inputs.get(c.key);
+        const field = input.closest(".lab-field");
+        field.hidden = !enabled(c);
+        if (scenario.available) input.disabled = field.hidden;
+        const differs = changed.includes(c);
+        field.classList.toggle("is-changed", differs);
+        const old = conditionValue(c,reference[c.key]);
+        field.title = differs ? "基準　"+old : "";
+        if (c.type === "range") input.setAttribute("aria-valuetext",conditionValue(c,state[c.key]));
       }
-      const changed = Object.keys(reference).some(key => state[key] !== reference[key]);
-      if (!changed) {
-        if (active) rows.replaceChildren();
-        active = false; lastSignature = ""; return;
-      }
-      active = true;
-      const before = (referenceResult || scenario.calc(reference,time)).metrics;
-      const entries = [];
-      const scalar = /^([+−-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)\s*([^\d=,()]*)$/i;
-      for (const item of metrics) {
-        const previous = before.find(m => m.label === item.label);
-        if (!previous || previous.value === item.value) continue;
-        const old = String(previous.value).match(scalar), next = String(item.value).match(scalar);
-        if (old && next && old[2] === next[2]) entries.push([item.label, previous.value, item.value, Number(old[1].replace("−","-")), Number(next[1].replace("−","-"))]);
-      }
-      const signature = JSON.stringify(entries);
-      if (signature === lastSignature) return;
-      lastSignature = signature; rows.replaceChildren();
-      for (const [name, oldText, newText, old, current] of entries) {
-        const row = document.createElement("div"); row.className = "lab-compare-row";
-        const caption = document.createElement("span"); caption.textContent = name + "　" + oldText + " → " + newText;
-        row.append(caption);
-        const min = Math.min(0, old, current), max = Math.max(0, old, current);
-        for (const [value,color] of [[old,"#8995a5"],[current,"#2364aa"]]) {
-          const track = document.createElement("div"), bar = document.createElement("i");
-          track.className = "lab-compare-track"; track.setAttribute("aria-hidden","true");
-          const width = max - min || 1;
-          bar.style.left = (Math.min(value,0)-min)/width*100+"%";
-          bar.style.width = Math.abs(value)/width*100+"%"; bar.style.backgroundColor = color;
-          track.append(bar); row.append(track);
+      const diff = changed.map(c => c.label+"　"+conditionValue(c,reference[c.key])+" → "+conditionValue(c,state[c.key]));
+      change.hidden = !diff.length;
+      setText(change, diff.join("　／　"));
+      if (!changed.length) setText(subtitle, original);
+    }
+    function paint(preview, config, model, at, width, height, draw, focus, ended = false) {
+      const {canvas,figure,title,result,name} = preview;
+      if (figure.hidden) return;
+      const show = changed.length ? changed : controls.slice(0,1);
+      const details = scenario.compareTitle?.(config)
+        || show.map(c=>c.label+" "+conditionValue(c,config[c.key])).join(" ・ ");
+      const item = scenario.compareReading?.(config,focus) || model.metrics.find(m=>m.label===focus) || model.metrics[0];
+      setText(title, name+"　"+details+(ended ? "（終了時 "+Number(at.toFixed(3))+" s）" : ""));
+      setText(result, item ? item.label+"　"+item.value : "");
+      const pixels = Math.round(canvas.clientWidth * Math.min(window.devicePixelRatio || 1,2));
+      if (!pixels || !width || !height) return;
+      const targetH = Math.max(1,Math.round(pixels*height/width));
+      if (canvas.width!==pixels || canvas.height!==targetH) {canvas.width=pixels;canvas.height=targetH;}
+      const ctx=canvas.getContext("2d");
+      ctx.save();
+      ctx.clearRect(0,0,pixels,targetH);
+      ctx.setTransform(pixels/width,0,0,targetH/height,0,0);
+      draw(ctx,width,height,config,at,model);
+      ctx.restore();
+    }
+    const numeric = /^([+−-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)\s*([^\d=,()]*)$/i;
+    function renderRows(entries) {
+      const signature=JSON.stringify(entries);
+      if (signature===lastRows) return;
+      lastRows=signature;
+      while (rows.children.length>entries.length) rows.lastChild.remove();
+      entries.forEach(([name,oldText,newText],index)=>{
+        let row=rows.children[index];
+        if(!row){
+          row=make("div","lab-compare-row"); row.append(make("span"));
+          for (const color of ["#718299","#175aac"]) {
+            const track=make("div","lab-compare-track"),bar=make("i");
+            track.setAttribute("aria-hidden","true");bar.style.backgroundColor=color;
+            track.append(bar); row.append(track);
+          }
+          rows.append(row);
         }
-        rows.append(row);
+        setText(row.firstChild,name+"　"+oldText+" → "+newText);
+        const old=String(oldText).match(numeric),now=String(newText).match(numeric);
+        const values=[old,now].map(m=>Number(m?.[1].replace("−","-")));
+        const graph=old && now && old[2]===now[2] && values.every(Number.isFinite);
+        const min=Math.min(0,...values),span=Math.max(0,...values)-min || 1;
+        values.forEach((value,i)=>{
+          const track=row.children[i+1]; track.hidden=!graph;
+          if(!graph)return;
+          track.style.setProperty("--zero",(-min/span*100)+"%");
+          track.firstChild.style.left=((Math.min(value,0)-min)/span*100)+"%";
+          track.firstChild.style.width=(Math.abs(value)/span*100)+"%";
+        });
+      });
+    }
+    return function update(result, time, width, height, draw) {
+      updateConditions();
+      if (!changed.length && !drawings.open) { renderRows([]); return; }
+      const limit = scenario.duration ? scenario.duration(reference) : Infinity;
+      const at = Math.min(time,limit);
+      const baseline = changed.length ? scenario.calc(reference,at) : result;
+      const diff = [];
+      for (const item of result.metrics) {
+        const old = baseline.metrics.find(m=>m.label===item.label);
+        if (old && item.value !== old.value) diff.push([item.label,old.value,item.value]);
       }
+      const focus = scenario.compareFocus?.(state,baseline.metrics,result.metrics)
+        || diff[0]?.[0] || result.metrics[0]?.label;
+      if (changed.length) {
+        const first = changed[0];
+        const trigger = first.label+" "+conditionValue(first,reference[first.key])+" → "+conditionValue(first,state[first.key]);
+        setText(subtitle, changed.length > 1 ? trigger+"　ほか"+(changed.length-1)+"項目" : trigger);
+      }
+      if (drawings.open) {
+        paint(previews[0],reference,baseline,at,width,height,draw,focus,time > limit);
+        paint(previews[1],state,result,time,width,height,draw,focus);
+      }
+      renderRows(diff);
     };
   }
 
-  window.PhysicsSimShell = { create: createShell, conditionComparison, observeLab };
+  window.PhysicsSimShell = { create: createShell, conditionComparison, observeLab, bindControl, updateReadouts };
 })();

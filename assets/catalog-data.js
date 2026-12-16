@@ -321,6 +321,10 @@
       sync();
     };
     refresh();
+    const observe = document.createElement("script");
+    observe.src = new URL("assets/observation.js",base).href;
+    observe.onload = () => window.PhysicsObservation?.install(root);
+    document.head.append(observe);
     if (is3D) window.addEventListener("hashchange", refresh);
     window.addEventListener("storage", sync);
     window.addEventListener("pageshow", (event) => {

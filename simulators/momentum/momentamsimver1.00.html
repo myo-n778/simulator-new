@@ -45,12 +45,14 @@
     #graphSection { overflow:auto; }
   }
 </style>
+  <style>input[type="range"] { min-height: 40px; vertical-align: middle; }</style>
+  <script defer data-archive src="../../assets/observation.js"></script>
 </head>
 <body>
 <div class="wrap">
   <h1>運動量保存（質点2体・1次元+摩擦）シミュレーター</h1>
 
-  <canvas id="sim" width="800" height="120"></canvas>
+  <canvas id="sim" width="800" height="208" aria-label="物体AとBの位置。矢印の向きは速度の符号、長さは速さを示します"></canvas>
 
   <div class="legend">
     <span class="dot" style="background:#0d6efd"></span><span class="mini">物体A</span>
@@ -59,13 +61,13 @@
 
   <div class="row">
     <div class="panel">
-      <div class="bar"><label>反発係数 e</label><input id="e" type="range" min="0" max="1" step="0.01" value="1"><input id="eNum" type="number" min="0" max="1" step="0.01" value="1"/><span id="eVal">1.00</span></div>
-      <div class="bar"><label>壁 反発e</label><input id="ew" type="range" min="0" max="1" step="0.01" value="1"><input id="ewNum" type="number" min="0" max="1" step="0.01" value="1"/><span id="ewVal">1.00</span></div>
-      <div class="bar"><label>全体Δt</label><input id="dt" type="range" min="0.2" max="2" step="0.1" value="1"><input id="dtNum" type="number" min="0.2" max="2" step="0.1" value="1"/><span id="dtVal">1.0 ms</span></div>
-      <div class="bar"><label>サブステップ</label><input id="sub" type="range" min="1" max="8" step="1" value="3"><input id="subNum" type="number" min="1" max="8" step="1" value="3"/><span id="subVal">3</span></div>
-      <div class="bar"><label>床摩擦μ</label><input id="mu" type="range" min="0" max="0.5" step="0.01" value="0"><input id="muNum" type="number" min="0" max="0.5" step="0.01" value="0"/><span id="muVal">0.00</span></div>
-      <div class="bar"><label>A 初期x</label><input id="x1" type="range" min="0" max="300" step="1" value="140"><input id="x1Num" type="number" min="0" max="300" step="1" value="140"/><span id="x1Val">140</span></div>
-      <div class="bar"><label>B 初期x</label><input id="x2" type="range" min="0" max="300" step="1" value="140"><input id="x2Num" type="number" min="0" max="300" step="1" value="140"/><span id="x2Val">140</span></div>
+      <div class="bar"><label>反発係数 e</label><input id="e" aria-label="物体間の反発係数" type="range" min="0" max="1" step="0.01" value="1"><input id="eNum" aria-label="物体間の反発係数" type="number" min="0" max="1" step="0.01" value="1"/><span id="eVal">1.00</span></div>
+      <div class="bar"><label>壁 反発e</label><input id="ew" aria-label="壁の反発係数" type="range" min="0" max="1" step="0.01" value="1"><input id="ewNum" aria-label="壁の反発係数" type="number" min="0" max="1" step="0.01" value="1"/><span id="ewVal">1.00</span></div>
+      <div class="bar"><label>全体Δt</label><input id="dt" aria-label="全体の時間刻み（ms）" type="range" min="0.2" max="2" step="0.1" value="1"><input id="dtNum" aria-label="全体の時間刻み（ms）" type="number" min="0.2" max="2" step="0.1" value="1"/><span id="dtVal">1.0 ms</span></div>
+      <div class="bar"><label>サブステップ</label><input id="sub" aria-label="サブステップ数" type="range" min="1" max="8" step="1" value="3"><input id="subNum" aria-label="サブステップ数" type="number" min="1" max="8" step="1" value="3"/><span id="subVal">3</span></div>
+      <div class="bar"><label>床摩擦μ</label><input id="mu" aria-label="床の摩擦係数" type="range" min="0" max="0.5" step="0.01" value="0"><input id="muNum" aria-label="床の摩擦係数" type="number" min="0" max="0.5" step="0.01" value="0"/><span id="muVal">0.00</span></div>
+      <div class="bar"><label>A 初期x</label><input id="x1" aria-label="A の初期位置" type="range" min="0" max="300" step="1" value="140"><input id="x1Num" aria-label="A の初期位置" type="number" min="0" max="300" step="1" value="140"/><span id="x1Val">140</span></div>
+      <div class="bar"><label>B 初期x</label><input id="x2" aria-label="B の初期位置" type="range" min="0" max="300" step="1" value="140"><input id="x2Num" aria-label="B の初期位置" type="number" min="0" max="300" step="1" value="140"/><span id="x2Val">140</span></div>
       <div class="btns">
         <button id="start">▶ 再生</button>
         <button id="pause">⏸ 一時停止</button>
@@ -74,21 +76,21 @@
     </div>
 
     <div class="panel">
-      <div class="bar"><label>A 質量(kg)</label><input id="m1" type="number" min="0.1" step="0.1" value="1.0">
+      <div class="bar"><label>A 質量(kg)</label><input id="m1" aria-label="A の質量（kg）" type="number" min="0.1" step="0.1" value="1.0">
         <div class="chk"><input id="fr1" type="checkbox"><label for="fr1" class="mini">個別摩擦ON</label></div>
       </div>
-      <div class="bar"><label>A 速さ(m/s)</label><input id="v1" type="range" min="-5" max="5" step="0.1" value="2"><input id="v1Num" type="number" min="-5" max="5" step="0.1" value="2"/><span id="v1Val">2.0</span></div>
-      <div class="bar"><label>A 摩擦μ</label><input id="mu1" type="range" min="0" max="0.5" step="0.01" value="0"><input id="mu1Num" type="number" min="0" max="0.5" step="0.01" value="0"/><span id="mu1Val">0.00</span></div>
-      <div class="bar"><label>A 固定</label><input id="fix1" type="checkbox"><span class="mini">固定</span></div>
+      <div class="bar"><label>A 速さ(m/s)</label><input id="v1" aria-label="A の初速度（m/s）" type="range" min="-5" max="5" step="0.1" value="2"><input id="v1Num" aria-label="A の初速度（m/s）" type="number" min="-5" max="5" step="0.1" value="2"/><span id="v1Val">2.0</span></div>
+      <div class="bar"><label>A 摩擦μ</label><input id="mu1" aria-label="A の摩擦係数" type="range" min="0" max="0.5" step="0.01" value="0"><input id="mu1Num" aria-label="A の摩擦係数" type="number" min="0" max="0.5" step="0.01" value="0"/><span id="mu1Val">0.00</span></div>
+      <div class="bar"><label>A 固定</label><input id="fix1" aria-label="A を固定" type="checkbox"><span class="mini">固定</span></div>
 
       <hr class="mini" />
 
-      <div class="bar"><label>B 質量(kg)</label><input id="m2" type="number" min="0.1" step="0.1" value="1.0">
+      <div class="bar"><label>B 質量(kg)</label><input id="m2" aria-label="B の質量（kg）" type="number" min="0.1" step="0.1" value="1.0">
         <div class="chk"><input id="fr2" type="checkbox"><label for="fr2" class="mini">個別摩擦ON</label></div>
       </div>
-      <div class="bar"><label>B 速さ(m/s)</label><input id="v2" type="range" min="-5" max="5" step="0.1" value="-1"><input id="v2Num" type="number" min="-5" max="5" step="0.1" value="-1"/><span id="v2Val">-1.0</span></div>
-      <div class="bar"><label>B 摩擦μ</label><input id="mu2" type="range" min="0" max="0.5" step="0.01" value="0"><input id="mu2Num" type="number" min="0" max="0.5" step="0.01" value="0"/><span id="mu2Val">0.00</span></div>
-      <div class="bar"><label>B 固定</label><input id="fix2" type="checkbox"><span class="mini">固定</span></div>
+      <div class="bar"><label>B 速さ(m/s)</label><input id="v2" aria-label="B の初速度（m/s）" type="range" min="-5" max="5" step="0.1" value="-1"><input id="v2Num" aria-label="B の初速度（m/s）" type="number" min="-5" max="5" step="0.1" value="-1"/><span id="v2Val">-1.0</span></div>
+      <div class="bar"><label>B 摩擦μ</label><input id="mu2" aria-label="B の摩擦係数" type="range" min="0" max="0.5" step="0.01" value="0"><input id="mu2Num" aria-label="B の摩擦係数" type="number" min="0" max="0.5" step="0.01" value="0"/><span id="mu2Val">0.00</span></div>
+      <div class="bar"><label>B 固定</label><input id="fix2" aria-label="B を固定" type="checkbox"><span class="mini">固定</span></div>
     </div>
   </div>
 
@@ -199,8 +201,8 @@
   function applyUItoState(){
     bodyA.m = Math.max(0.0001, parseFloat(m1.value)||1);
     bodyB.m = Math.max(0.0001, parseFloat(m2.value)||1);
-    bodyA.v = parseFloat(v1.value)||0;
-    bodyB.v = parseFloat(v2.value)||0;
+    bodyA.v = fix1.checked ? 0 : parseFloat(v1.value)||0;
+    bodyB.v = fix2.checked ? 0 : parseFloat(v2.value)||0;
   }
 
   function placeInitial(){
@@ -303,6 +305,29 @@
     ctx.beginPath();
     ctx.arc(bodyB.x, canvas.height/2, R, 0, Math.PI*2);
     ctx.fill();
+
+    // Separate lanes keep the velocity arrows visible, even at impact.
+    function velocity(body, name, y) {
+      const x = Math.max(116,Math.min(canvas.width-116,body.x));
+      const dx = body.v*17;
+      ctx.save();
+      ctx.strokeStyle = ctx.fillStyle = body.color;
+      ctx.lineWidth=2;
+      ctx.setLineDash([5,6]);
+      ctx.beginPath(); ctx.moveTo(body.x,canvas.height/2); ctx.lineTo(x,y); ctx.stroke();
+      ctx.setLineDash([]); ctx.lineWidth=5;
+      if (Math.abs(dx)>1) {
+        ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+dx,y); ctx.stroke();
+        const base=x+dx-Math.sign(dx)*Math.min(Math.abs(dx),14);
+        ctx.beginPath(); ctx.moveTo(x+dx,y); ctx.lineTo(base,y-8); ctx.lineTo(base,y+8); ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+      ctx.font='bold 26px system-ui'; ctx.textAlign='center';
+      ctx.fillText(name+'  '+body.v.toFixed(2)+' m/s', x, y+(y<100?-14:37));
+      ctx.restore();
+    }
+    velocity(bodyA, 'A', 48);
+    velocity(bodyB, 'B', 158);
   }
 
   function updateReadout(){
@@ -350,7 +375,7 @@
     window.__clearHistoryChart?.();
   });
 
-  [m1,m2,v1,v2].forEach(el=>{
+  [m1,m2,v1,v2,fix1,fix2].forEach(el=>{
     el.addEventListener('input', ()=>{
       applyUItoState();
       if (!running){ draw(); updateReadout(); }

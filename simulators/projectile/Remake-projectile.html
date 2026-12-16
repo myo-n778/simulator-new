@@ -88,42 +88,42 @@
       <div class="controls">
         <div class="ctrl">
           <label><span>初期位置 x₀ [m]</span><input id="x0n" type="number" step="0.1"></label>
-          <input id="x0" type="range" min="-10" max="1000" step="0.1">
+          <input id="x0" aria-label="初期位置 x₀（m）" type="range" min="-10" max="1000" step="0.1">
           <label><span>初期高さ y₀ [m]</span><input id="y0n" type="number" step="0.1"></label>
-          <input id="y0" type="range" min="0" max="5000" step="0.1">
+          <input id="y0" aria-label="初期高さ y₀（m）" type="range" min="0" max="5000" step="0.1">
           <label><span>初速度 v₀ [m/s]</span><input id="v0n" type="number" step="0.1"></label>
-          <input id="v0" type="range" min="1" max="300" step="0.1">
+          <input id="v0" aria-label="初速度 v₀（m/s）" type="range" min="1" max="300" step="0.1">
           <label><span>射角 θ [deg]</span><input id="angn" type="number" step="0.1"></label>
-          <input id="ang" type="range" min="-5" max="85" step="0.1">
+          <input id="ang" aria-label="射角 θ（度）" type="range" min="-5" max="85" step="0.1">
         </div>
         <div class="ctrl">
           <label><span>重力 g [m/s²]</span><input id="gn" type="number" step="0.1"></label>
-          <input id="g" type="range" min="1" max="20" step="0.1">
+          <input id="g" aria-label="重力加速度 g（m/s²）" type="range" min="1" max="20" step="0.1">
           <label><span>壁 位置 x<sub>w</sub> [m]</span><input id="wxn" type="number" step="0.1"></label>
-          <input id="wx" type="range" min="-5" max="1000" step="0.1">
+          <input id="wx" aria-label="壁の位置（m）" type="range" min="-5" max="1000" step="0.1">
           <label><span>壁 高さ h<sub>w</sub> [m]</span><input id="whn" type="number" step="0.1"></label>
-          <input id="wh" type="range" min="0" max="5000" step="0.1">
+          <input id="wh" aria-label="壁の高さ（m）" type="range" min="0" max="5000" step="0.1">
           <label><span>反発係数（壁） e<sub>w</sub></span><input id="ewn" type="number" step="0.01"></label>
-          <input id="ew" type="range" min="0" max="1" step="0.01">
-          <div class="pill"><input id="showWall" type="checkbox" checked> 壁を表示</div>
+          <input id="ew" aria-label="壁の反発係数" type="range" min="0" max="1" step="0.01">
+          <div class="pill"><input id="showWall" aria-label="壁を表示" type="checkbox" checked> 壁を表示</div>
         </div>
       </div>
       <div class="controls" style="margin-top:6px">
         <div class="ctrl">
           <label><span>反発係数（地面） e<sub>g</sub></span><input id="egn" type="number" step="0.01"></label>
-          <input id="eg" type="range" min="0" max="1" step="0.01">
+          <input id="eg" aria-label="地面の反発係数" type="range" min="0" max="1" step="0.01">
           <label><span>タイムスケール（速さ）</span><input id="spedn" type="number" step="0.1"></label>
-          <input id="sped" type="range" min="0.1" max="3" step="0.1">
+          <input id="sped" aria-label="再生速度" type="range" min="0.1" max="3" step="0.1">
           <label><span>時間刻み dt [s]</span><input id="dtn" type="number" step="0.001"></label>
-          <input id="dt" type="range" min="0.001" max="0.05" step="0.001">
-          <div class="pill"><input id="trace" type="checkbox" checked> 軌跡を残す</div>
+          <input id="dt" aria-label="時間刻み（s）" type="range" min="0.001" max="0.05" step="0.001">
+          <div class="pill"><input id="trace" aria-label="軌跡を残す" type="checkbox" checked> 軌跡を残す</div>
           <label><span>衝突注記の上限（個）</span><input id="hitMax" type="number" step="1" min="0" max="50" value="1"></label>
         </div>
         <div class="ctrl">
-          <div class="pill"><input id="stopOnHit" type="checkbox"> 衝突時に停止</div>
-          <div class="pill"><input id="predict" type="checkbox" checked> 理論軌道（無反射）</div>
-          <div class="pill"><input id="showApex" type="checkbox" checked> 最高点・到達距離</div>
-          <div class="pill"><input id="showGrid" type="checkbox" checked> グリッド</div>
+          <div class="pill"><input id="stopOnHit" aria-label="衝突時に停止" type="checkbox"> 衝突時に停止</div>
+          <div class="pill"><input id="predict" aria-label="理論軌道（無反射）" type="checkbox" checked> 理論軌道（無反射）</div>
+          <div class="pill"><input id="showApex" aria-label="最高点と到達距離" type="checkbox" checked> 最高点・到達距離</div>
+          <div class="pill"><input id="showGrid" aria-label="グリッドを表示" type="checkbox" checked> グリッド</div>
           <div class="hr"></div>
           <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center">
             <button id="apply" class="primary">設定を適用（初期化）</button>

@@ -333,6 +333,51 @@
       padding: 8px;
     }
   }
+  .app { padding-top: 10px; }
+  .panel { padding: 14px; position: static; }
+  .panel .lead { font-size: 14px; }
+  .field { gap: 0; }
+  .field-head { font-size: 15px; }
+  .controls { gap: 7px; margin-top: 10px; }
+  .controls input[type=range] { margin: 0; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 6px; }
+  .actions button, .wave-jump button {
+    min-height: 40px; padding-inline: 5px; font-size: 14px; font-weight: 700;
+  }
+  .wave-jump, .scale-control { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+  .scale-control { font-size: 14px; white-space: nowrap; }
+  .scale-control select { min-height: 36px; width: auto; padding: 3px; }
+  .wave-jump { padding: 7px 12px; flex-wrap: wrap; justify-content: space-between; }
+  #atMarker { color: #5432a2; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .wave-jump button { color:#164988; background: #eaf3ff; border: 1px solid #b7cff1; border-radius: 7px; padding-inline: 10px; cursor: pointer; }
+  .stage-header { align-items:center; padding: 7px 12px; gap: 6px; }
+  .stage-card { position: sticky; top: 62px; }
+  .canvas-wrap { padding: 4px; }
+  #stage { height: clamp(390px, calc(100svh - 225px), 650px); min-height: 0; border: none; }
+  .legend { font-size: 14px; }
+  .note { font-size: 14px; }
+  @media (max-width: 1150px) { .stage-header > div:first-child { display: none; } }
+  @media (max-width: 920px) {
+    .layout { gap: 8px; }
+    .stage-card { grid-row: 1; position: static; }
+    .stage-header { padding: 5px 8px; }
+    .legend { gap: 6px; font-size: 12px; }
+    .swatch { width: 12px; }
+    .scale-control { font-size: 13px; gap: 4px; }
+    #stage { height: clamp(350px, 49svh, 485px); }
+    .panel h1, .panel .lead { display: none; }
+    .controls { margin: 0; gap: 5px; }
+    .panel { padding: 9px 14px; }
+    .actions { grid-row: 3; }
+    .wave-jump { padding: 4px 8px; flex-wrap: nowrap; }
+    .wave-jump button { white-space: nowrap; font-size: 13px; }
+    #atMarker { font-size: 12px; text-align: right; }
+    .values { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .note { padding: 12px; }
+    .stage-card, .layout { overflow: visible; }
+    .canvas-wrap { background: white; }
+  }
+  @media (max-height: 610px) { .stage-card { position: static; } }
 </style>
 </head>
 <body>
@@ -347,21 +392,33 @@
 <main class="app">
   <div class="layout">
     <section class="panel" aria-label="操作パネル">
-      <h1>波の反射</h1>
+      <h1>入射波の条件</h1>
       <p class="lead">右端で反射する波を、自由端と固定端で同じ条件のまま比較します。</p>
 
       <div class="controls">
+        <div class="actions" aria-label="再生操作">
+          <button id="play" class="primary" type="button">再生</button>
+          <button id="step" type="button">1コマ</button>
+          <button id="reset" type="button">時刻を戻す</button>
+        </div>
+
+        <div class="field">
+          <div class="field-head"><label for="amplitude">振幅 A</label><output id="amplitudeOut">1.00</output></div>
+          <input id="amplitude" type="range" min="0.2" max="2.5" step="0.05" value="1">
+        </div>
+
+        <div class="field">
+          <div class="field-head"><label for="time">時刻 t</label><output id="timeOut">0.00 s</output></div>
+          <input id="time" type="range" min="0" max="100" step="0.01" value="0.75">
+        </div>
+
+
         <div class="field">
           <label class="field-head" for="mode">波形モード</label>
           <select id="mode">
             <option value="continuous">連続波（正弦波）</option>
             <option value="pulse">パルス波</option>
           </select>
-        </div>
-
-        <div class="field">
-          <div class="field-head"><label for="amplitude">振幅 A</label><output id="amplitudeOut">1.00</output></div>
-          <input id="amplitude" type="range" min="0.2" max="2.5" step="0.05" value="1">
         </div>
 
         <div class="field">
@@ -384,19 +441,8 @@
         </div>
 
         <div class="field">
-          <div class="field-head"><label for="time">時刻 t</label><output id="timeOut">0.00 s</output></div>
-          <input id="time" type="range" min="0" max="100" step="0.01" value="0.75">
-        </div>
-
-        <div class="field">
           <div class="field-head"><label for="marker">観測点 x</label><output id="markerOut">6.0 m</output></div>
           <input id="marker" type="range" min="0" max="12" step="0.05" value="6">
-        </div>
-
-        <div class="actions" aria-label="再生操作">
-          <button id="play" class="primary" type="button">再生</button>
-          <button id="step" type="button">1ステップ</button>
-          <button id="reset" type="button">リセット</button>
         </div>
 
         <div class="toggles" aria-label="表示切替">
@@ -432,8 +478,13 @@
       <div class="stage-header">
         <div>
           <h2>同じ入射波で比較</h2>
-          <p class="lead">上段: 自由端、下段: 固定端。紫線は観測点、中央の太線が壁です。右側は壁の奥の仮想領域です。</p>
+
         </div>
+        <label class="scale-control" for="scaleMode">縦軸
+          <select id="scaleMode">
+            <option value="fixed">固定（±5）</option><option value="auto">自動（±2A）</option>
+          </select>
+        </label>
         <div class="legend" aria-label="凡例">
           <span class="key incident"><span class="swatch"></span>入射波</span>
           <span class="key reflected"><span class="swatch"></span>反射波</span>
@@ -441,9 +492,14 @@
         </div>
       </div>
       <div class="canvas-wrap">
-        <canvas id="stage" width="1100" height="650"></canvas>
+        <canvas aria-label="上は自由端、下は固定端。紫色の破線が観測点、緑と赤の太線が反射端です。" id="stage" width="1100" height="650"></canvas>
+      </div>
+      <div class="wave-jump">
+        <button type="button" id="seeReflection">反射中を見る</button>
+        <span id="atMarker"></span>
       </div>
       <div class="note">
+        紫の破線は観測点、緑と赤の太線は反射端です。振幅の大きさを比べるときは縦軸を固定し、小さな波を拡大するときは自動にします。
         初期表示は連続する正弦波です。x=0から入射波が進み、壁までの距離をLとします。
         反射波は壁に到達するまでは壁の奥の仮想領域から負の向きに進む波として描きます。自由端は R = +1、固定端は R = -1 です。
       </div>
@@ -457,6 +513,17 @@
   const timeMax = 100;
   const initialTime = 0.75;
   const canvas = document.querySelector("#stage");
+  const scaleMode = document.querySelector("#scaleMode");
+  const atMarker = document.querySelector("#atMarker");
+  const note = document.querySelector(".stage-card .note");
+  const jump = document.querySelector(".wave-jump");
+  const narrow = matchMedia("(max-width:920px)");
+  function placeNote() {
+    if (narrow.matches) document.querySelector(".panel").append(note);
+    else jump.after(note);
+  }
+  narrow.addEventListener("change", placeNote);
+  placeNote();
   const ctx = canvas.getContext("2d");
 
   const els = {
@@ -573,6 +640,7 @@
 
     const free = componentValues(p.marker, 1, p);
     const fixed = componentValues(p.marker, -1, p);
+    atMarker.textContent = "x＝" + p.marker.toFixed(2) + " m　合成変位　上 " + free.y.toFixed(2) + " ／ 下 " + fixed.y.toFixed(2);
     els.freeIncident.textContent = free.yi.toFixed(2);
     els.freeReflected.textContent = free.yr.toFixed(2);
     els.freeSum.textContent = free.y.toFixed(2);
@@ -586,8 +654,8 @@
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    const cssWidth = Math.max(320, Math.round(rect.width));
-    const cssHeight = Math.max(480, Math.round(rect.height));
+    const cssWidth = Math.max(260, Math.round(rect.width));
+    const cssHeight = Math.max(350, Math.round(rect.height));
     const nextWidth = Math.round(cssWidth * dpr);
     const nextHeight = Math.round(cssHeight * dpr);
     if (canvas.width !== nextWidth || canvas.height !== nextHeight) {
@@ -635,7 +703,9 @@
     const left = x;
     const right = x + w;
     const mid = y + h * 0.55;
-    const ampScale = h * 0.19 / Math.max(1, p.A * 1.8);
+    // The sum of incident and reflected waves cannot exceed 2A.
+    const limit = scaleMode.value === "auto" ? 2 * p.A : 5;
+    const ampScale = h * 0.30 / limit;
     const domainMax = p.mode === "continuous" ? 2 * L : L;
     const xScale = w / domainMax;
     const yValue = (value) => mid - value * ampScale;
@@ -654,11 +724,25 @@
     ctx.fillText(title, left, top + 4);
     ctx.fillStyle = "#657083";
     ctx.font = "12px system-ui, sans-serif";
-    ctx.fillText(subtitle, left + 104, top + 4);
+    if (w < 345) ctx.fillText(subtitle, left, top + 20, w + 10);
+    else ctx.fillText(subtitle, left + 104, top + 4);
+    ctx.save();
+    ctx.fillStyle = "#445774";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.textAlign = "right";
+    for (const value of [limit, 0, -limit]) {
+      const tickY = yValue(value);
+      ctx.fillText(String(+value.toFixed(2)), left - 6, tickY + 4);
+      if (value) {
+        ctx.strokeStyle = "#e0e8f2";
+        line(left, tickY, right, tickY);
+      }
+    }
+    ctx.restore();
 
-    drawGrid(left, right, top + 20, bottom - 18, mid, xScale, domainMax, p.mode === "continuous");
-    drawBoundary(xValue(L), top + 20, bottom - 18, R, color);
-    drawMarker(xValue(p.marker), top + 20, bottom - 18);
+    drawGrid(left, right, top + (w < 345 ? 28 : 18), bottom - 18, mid, xScale, domainMax, p.mode === "continuous");
+    drawBoundary(xValue(L), top + (w < 345 ? 28 : 18), bottom - 18, R, color);
+    drawMarker(xValue(p.marker), top + (w < 345 ? 28 : 18), bottom - 18);
 
     if (els.showIncident.checked) {
       drawWave(left, xScale, yValue, domainMax, (xPos) => incidentValue(xPos, state.t, p), colors.incident, 2, false, { maxX: p.mode === "continuous" ? L : domainMax });
@@ -678,8 +762,8 @@
 
     const boundary = componentValues(L, R, p);
     const marker = componentValues(p.marker, R, p);
-    drawPoint(xValue(L), yValue(boundary.y), color, R === 1 ? "自由端" : "固定端");
-    drawPoint(xValue(p.marker), yValue(marker.y), colors.marker, `x=${p.marker.toFixed(1)}m`);
+    drawPoint(xValue(L), yValue(boundary.y), color);
+    drawPoint(xValue(p.marker), yValue(marker.y), colors.marker);
   }
 
   function drawGrid(left, right, top, bottom, mid, xScale, domainMax, hasVirtualRegion) {
@@ -690,7 +774,7 @@
       ctx.fillRect(wallX, top, right - wallX, bottom - top);
       ctx.fillStyle = "#64748b";
       ctx.font = "11px system-ui, sans-serif";
-      ctx.fillText("壁の奥（仮想領域）", wallX + 10, top + 16);
+      ctx.fillText("仮想領域", wallX + 14, top + 14);
     }
     ctx.strokeStyle = "#edf2f7";
     ctx.lineWidth = 1;
@@ -703,7 +787,7 @@
     ctx.fillStyle = "#657083";
     ctx.font = "11px system-ui, sans-serif";
     ctx.fillText("x=0", left - 3, bottom + 13);
-    ctx.fillText("壁 x=L", left + L * xScale - 24, bottom + 13);
+    ctx.fillText("端 x=L", left + L * xScale - 21, bottom + 13);
     if (hasVirtualRegion) ctx.fillText("x=2L", right - 28, bottom + 13);
     ctx.restore();
   }
@@ -771,7 +855,7 @@
     ctx.restore();
   }
 
-  function drawPoint(x, y, color, label) {
+  function drawPoint(x, y, color) {
     ctx.save();
     ctx.fillStyle = color;
     ctx.strokeStyle = "#fff";
@@ -780,9 +864,6 @@
     ctx.arc(x, y, 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = color;
-    ctx.font = "700 11px system-ui, sans-serif";
-    ctx.fillText(label, x + 8, y - 8);
     ctx.restore();
   }
 
@@ -842,8 +923,16 @@
   });
 
   els.reset.addEventListener("click", reset);
+  scaleMode.addEventListener("change", draw);
+  document.querySelector("#seeReflection").addEventListener("click", () => {
+    const p = params();
+    state.playing = false;
+    const distance = p.mode === "continuous" ? L + p.lambda / 4 : L + 3.2;
+    setTime(distance / p.v);
+  });
 
   window.addEventListener("resize", draw);
+  new ResizeObserver(draw).observe(canvas);
 
   const clock = new PhysicsSimClock.FixedStepClock({
     step: 1 / 120,
@@ -857,7 +946,7 @@
       }
     },
     onRender() {
-      draw();
+      if (state.playing || els.play.textContent === "一時停止") draw();
     }
   });
 

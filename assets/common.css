@@ -732,3 +732,15 @@ img.preview { background: #e6edf5; object-fit: contain; }
   box-shadow: 0 0 0 5px #fffffff0;
   border-radius: 50%;
 }
+
+/* The label and the padding around it form a single link, even on small cards. */
+.variants a {
+  display: inline-flex; position: relative; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; border-radius: 6px;
+}
+.variants a + a::before { position: absolute; left: -7px; margin: 0; }
+.variants a:focus-visible { outline: 3px solid #165398; outline-offset: 1px; }
+@media (max-width: 650px) {
+  .variants { gap: 0 5px; }
+  .variants a + a::before { left: -3px; }
+}

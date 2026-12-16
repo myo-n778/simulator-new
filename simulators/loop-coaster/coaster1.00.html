@@ -116,6 +116,8 @@
   }
   @media(max-width:480px){ #uiGrid { grid-template-columns:minmax(0,1fr); } }
 </style>
+  <style>input[type="range"] { min-height: 40px; vertical-align: middle; }</style>
+  <script defer data-archive src="../../assets/observation.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -129,67 +131,67 @@
       <div class="grid" id="uiGrid">
         <label>ループ半径 R [m] <span id="heightHint" class="small"></span></label>
         <div class="ctrl">
-          <input id="radius" type="range" min="1" max="10" step="0.1" value="3">
-          <input id="radiusNum" type="number" min="1" max="10" step="0.1" value="3">
+          <input id="radius" aria-label="ループ半径 R（m）" type="range" min="1" max="10" step="0.1" value="3">
+          <input id="radiusNum" aria-label="ループ半径 R（m）" type="number" min="1" max="10" step="0.1" value="3">
         </div>
         <label>左レール長 L<sub>L</sub> [m]</label>
         <div class="ctrl">
-          <input id="lenL" type="range" min="1" max="60" step="1" value="15">
-          <input id="lenLNum" type="number" min="1" max="60" step="1" value="15">
+          <input id="lenL" aria-label="左レールの長さ（m）" type="range" min="1" max="60" step="1" value="15">
+          <input id="lenLNum" aria-label="左レールの長さ（m）" type="number" min="1" max="60" step="1" value="15">
         </div>
         <label>右レール長 L<sub>R</sub> [m]（水平）</label>
         <div class="ctrl">
-          <input id="lenR" type="range" min="1" max="60" step="1" value="20">
-          <input id="lenRNum" type="number" min="1" max="60" step="1" value="20">
+          <input id="lenR" aria-label="右レールの長さ（m）" type="range" min="1" max="60" step="1" value="20">
+          <input id="lenRNum" aria-label="右レールの長さ（m）" type="number" min="1" max="60" step="1" value="20">
         </div>
         <label>左レール角 α<sub>L</sub> [deg]（0で水平、+で左上がり）</label>
         <div class="ctrl">
-          <input id="angL" type="range" min="0" max="90" step="1" value="30">
-          <input id="angLNum" type="number" min="0" max="90" step="1" value="15">
+          <input id="angL" aria-label="左レールの角度（度）" type="range" min="0" max="90" step="1" value="30">
+          <input id="angLNum" aria-label="左レールの角度（度）" type="number" min="0" max="90" step="1" value="15">
         </div>
         <!-- 🔄 h0 を別行に分離 -->
         <label>初期高さ h<sub>0</sub> [m]（角度と連動）</label>
         <div class="ctrl">
-          <input id="h0" type="range" min="0" max="30" step="0.1" value="7.5">
-          <input id="h0Num" type="number" min="0" max="30" step="0.1" value="7.5">
+          <input id="h0" aria-label="初期高さ（m）" type="range" min="0" max="30" step="0.1" value="7.5">
+          <input id="h0Num" aria-label="初期高さ（m）" type="number" min="0" max="30" step="0.1" value="7.5">
         </div>
 
         <label>重力 g [m/s²]</label>
         <div class="ctrl">
-          <input id="grav" type="range" min="0" max="20" step="0.1" value="9.8">
-          <input id="gravNum" type="number" min="0" max="20" step="0.1" value="9.8">
+          <input id="grav" aria-label="重力加速度 g（m/s²）" type="range" min="0" max="20" step="0.1" value="9.8">
+          <input id="gravNum" aria-label="重力加速度 g（m/s²）" type="number" min="0" max="20" step="0.1" value="9.8">
         </div>
         <label>初速 v<sub>0</sub> [m/s]（再生で適用）</label>
         <div class="ctrl">
-          <input id="v0" type="range" min="0" max="80" step="1" value="0"> <!-- 🔄 初期値0 -->
-          <input id="v0Num" type="number" min="0" max="80" step="1" value="0"> <!-- 🔄 初期値0 -->
+          <input id="v0" aria-label="初期速度 v₀（m/s）" type="range" min="0" max="80" step="1" value="0"> <!-- 🔄 初期値0 -->
+          <input id="v0Num" aria-label="初期速度 v₀（m/s）" type="number" min="0" max="80" step="1" value="0"> <!-- 🔄 初期値0 -->
         </div>
         <label>損失 μ<sub>t</sub>（0=理想保存）</label>
         <div class="ctrl">
-          <input id="mu" type="range" min="0" max="0.2" step="0.005" value="0.000">
-          <input id="muNum" type="number" min="0" max="0.2" step="0.005" value="0.000">
+          <input id="mu" aria-label="損失係数" type="range" min="0" max="0.2" step="0.005" value="0.000">
+          <input id="muNum" aria-label="損失係数" type="number" min="0" max="0.2" step="0.005" value="0.000">
         </div>
         <!-- 反発係数（床・斜面） -->
         <label>反発係数 e<sub>床</sub>（0〜1）</label>
         <div class="ctrl">
-          <input id="eFloor" type="range" min="0" max="1" step="0.05" value="0.00">
-          <input id="eFloorNum" type="number" min="0" max="1" step="0.05" value="0.00">
+          <input id="eFloor" aria-label="床の反発係数" type="range" min="0" max="1" step="0.05" value="0.00">
+          <input id="eFloorNum" aria-label="床の反発係数" type="number" min="0" max="1" step="0.05" value="0.00">
         </div>
         <label>反発係数 e<sub>斜面</sub>（0〜1）</label>
         <div class="ctrl">
-          <input id="eSlope" type="range" min="0" max="1" step="0.05" value="0.00">
-          <input id="eSlopeNum" type="number" min="0" max="1" step="0.05" value="0.00">
+          <input id="eSlope" aria-label="斜面の反発係数" type="range" min="0" max="1" step="0.05" value="0.00">
+          <input id="eSlopeNum" aria-label="斜面の反発係数" type="number" min="0" max="1" step="0.05" value="0.00">
         </div>
         
         <label>Δt 物理 [s]（固定刻み）</label>
         <div class="ctrl">
-          <input id="dt" type="range" min="0.002" max="0.02" step="0.001" value="0.005">
-          <input id="dtNum" type="number" min="0.002" max="0.02" step="0.001" value="0.008">
+          <input id="dt" aria-label="時間刻み（s）" type="range" min="0.002" max="0.02" step="0.001" value="0.005">
+          <input id="dtNum" aria-label="時間刻み（s）" type="number" min="0.002" max="0.02" step="0.001" value="0.008">
         </div>
         <label>時間倍率</label>
         <div class="ctrl">
-          <input id="timeScale" type="range" min="0.25" max="2.0" step="0.05" value="1.0">
-          <input id="timeScaleNum" type="number" min="0.25" max="2.0" step="0.05" value="1.0">
+          <input id="timeScale" aria-label="時間倍率" type="range" min="0.25" max="2.0" step="0.05" value="1.0">
+          <input id="timeScaleNum" aria-label="時間倍率" type="number" min="0.25" max="2.0" step="0.05" value="1.0">
         </div>
       </div>
 

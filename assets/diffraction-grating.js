@@ -36,17 +36,53 @@
     for(let i=0;i<SLIT_COUNT;i++){const y=gy-58+i*116/(SLIT_COUNT-1);line(gx,y,gx,y+2,'#f7fbff',4);}text('回折格子',gx,gy+78,'#eaf6ff','center');
   }
   function draw(){
-    const {w,h}=resize(),gx=w*.26,gy=h*.52,R=Math.min(w*.56,h*.43),shown=Math.min(30,maximum()),max=shown,beams=wavelengths();ctx.fillStyle='#06111d';ctx.fillRect(0,0,w,h);incident(gx,gy);
+    const {w,h}=resize(),gx=w*.26,gy=h*.5,R=Math.min(w*.56,w-gx-62,h*.5-29),shown=Math.min(30,maximum()),max=shown,beams=wavelengths();ctx.fillStyle='#06111d';ctx.fillRect(0,0,w,h);incident(gx,gy);
     let point;
     if(state.screen==='spherical'){
-      ctx.strokeStyle='#bdd3e7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(gx,gy,R,-Math.PI/2,Math.PI/2);ctx.stroke();[-90,90].forEach(deg=>{const a=deg*Math.PI/180,x=gx+R*Math.cos(a),y=gy+R*Math.sin(a);line(x,y,x+10*Math.cos(a),y+10*Math.sin(a),'#bdd3e7');text(`${deg}°`,x+14*Math.cos(a),y+16*Math.sin(a)+4,'#d8e7f5');});point=theta=>({x:gx+R*Math.cos(theta),y:gy+R*Math.sin(theta),visible:true});
+      ctx.strokeStyle='#bdd3e7';ctx.lineWidth=2;ctx.beginPath();ctx.arc(gx,gy,R,-Math.PI/2,Math.PI/2);ctx.stroke();[-90,90].forEach(deg=>{const a=deg*Math.PI/180,x=gx+R*Math.cos(a),y=gy+R*Math.sin(a);line(x,y,x+10*Math.cos(a),y+10*Math.sin(a),'#bdd3e7');text(`${deg}°`,x-8,y+4,'#d8e7f5','right');});point=theta=>({x:gx+R*Math.cos(theta),y:gy+R*Math.sin(theta),visible:true});
     }else{
-      const sx=w*.88,scale=Math.min(h*.43,w*.25),farthest=Math.max(...beams.map(c=>{const lambda=c.wavelength/1000,largest=Math.min(shown,Math.floor(state.spacing/lambda+1e-9));return Math.asin(Math.min(.999,largest*lambda/state.spacing));})),factor=scale*.86/Math.tan(Math.min(farthest,1.553));line(sx,gy-scale,sx,gy+scale,'#bdd3e7',3);[-60,-30,0,30,60].forEach(deg=>{const y=gy+Math.tan(deg*Math.PI/180)*factor;if(y>gy-scale&&y<gy+scale)line(sx-8,y,sx+8,y,'#bdd3e7');});text('平面スクリーン',sx,gy-scale-14,'#d8e7f5','center');point=theta=>({x:sx,y:gy+Math.tan(theta)*factor,visible:true});
+      const sx=Math.min(w*.88,w-64),scale=Math.min(h*.5-36,w*.32),farthest=Math.max(...beams.map(c=>{const lambda=c.wavelength/1000,largest=Math.min(shown,Math.floor(state.spacing/lambda+1e-9));return Math.asin(Math.min(.999,largest*lambda/state.spacing));})),factor=scale*.86/Math.tan(Math.min(farthest,1.553));line(sx,gy-scale,sx,gy+scale,'#bdd3e7',3);[-60,-30,0,30,60].forEach(deg=>{const y=gy+Math.tan(deg*Math.PI/180)*factor;if(y>gy-scale&&y<gy+scale)line(sx-8,y,sx+8,y,'#bdd3e7');});text('平面スクリーン',sx,gy-scale-14,'#d8e7f5','center');point=theta=>{const dy=Math.tan(theta)*factor;return{x:sx,y:gy+dy,visible:Math.abs(dy)<=scale}};
     }
     const observed=singleSource(),observeLambda=observed.wavelength/1000,observeSin=state.observe*observeLambda/state.spacing,observeTheta=Math.abs(observeSin)<=1?Math.asin(observeSin):NaN;
-    beams.forEach(c=>{const lambda=c.wavelength/1000;for(let m=-shown;m<=shown;m++){const s=m*lambda/state.spacing;if(Math.abs(s)>1)continue;const theta=Math.asin(s),p=point(theta);if(!p.visible)continue;const active=state.light==='single'&&m===state.observe,showCanvasLabel=state.light==='single'&&(state.screen==='spherical'||m===0||m===state.observe||Math.abs(m)===shown);line(gx,gy,p.x,p.y,active?c.color:'rgba(180,220,255,.18)',active?2.5:1);ctx.fillStyle=m===0?'#fff':c.color;ctx.beginPath();ctx.arc(p.x,p.y,active?7:state.light==='all'?3.5:5,0,Math.PI*2);ctx.fill();if(showCanvasLabel){const lx=state.screen==='flat'&&m===0?p.x-10:p.x+8,ly=state.screen==='flat'&&m===0?p.y-8:p.y+(m<0?-5:13),align=state.screen==='flat'&&m===0?'right':'left';text(`m=${m}`,lx,ly,'#eaf6ff',align);}}});
+    const labels=[];
+    const mono=state.light==='single';
+    for (const beam of beams) {
+      const wavelength=beam.wavelength/1000;
+      for(let m=-shown;m<=shown;m++){
+        const s=m*wavelength/state.spacing;
+        if(Math.abs(s)>1+1e-10) continue;
+        const theta=Math.asin(Math.max(-1,Math.min(1,s))),p=point(theta);
+        if(!p.visible) continue;
+        const active=mono && m===state.observe;
+        line(gx,gy,p.x,p.y,active?beam.color:'rgba(180,220,255,.18)',active?2.5:1);
+        ctx.fillStyle=m===0?'#fff':beam.color;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,active?7:mono?4:3.5,0,Math.PI*2);
+        ctx.fill();
+        if(mono) labels.push({...p,m,active});
+      }
+    }
+    // Never displace a diffraction maximum. Limit labels to the available space.
+    const used=[];
+    const priority=p=>p.active?-3:p.m===0?-2:Math.abs(p.m)===shown?-1:Math.abs(p.m);
+    for(const {x,y,m,active} of labels.sort((a,b)=>priority(a)-priority(b))){
+      if(active){
+        ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);
+        ctx.strokeStyle='#ffdd75';ctx.lineWidth=2;ctx.stroke();
+      }
+      if(used.some(py=>Math.abs(y-py)<16)) continue;
+      used.push(y);
+      const lx=Math.min(w-50,x+11),label='m='+m;
+      ctx.fillStyle='#06111dde';
+      ctx.fillRect(lx-1,y-8,45,16);
+      text(label,lx,y+4,active?'#ffdd75':'#eaf6ff');
+    }
     const limit=Math.asin(Math.min(1,shown*observeLambda/state.spacing))*180/Math.PI;
-    root.querySelector('[data-readout]').innerHTML=`表示: m = -${shown} 〜 +${shown}<br>全 ${shown*2+1} 個の主極大`;
+    const angle = Number.isFinite(observeTheta) ? (observeTheta*180/Math.PI).toFixed(2)+'°' : 'なし';
+    const beyond=mono && Number.isFinite(observeTheta) && !point(observeTheta).visible;
+    root.querySelector('[data-readout]').innerHTML=mono
+      ? `m = ${state.observe}　θ = ${angle}${beyond ? '（画面外）' : ''}<br>主極大は全 ${shown*2+1} 個（−${shown} ～ +${shown} 次）`
+      : `全色の重ね合わせ<br>最短波長では最大 ${shown} 次`;
     root.querySelector('[data-observe]').innerHTML=Number.isFinite(observeTheta)
       ? `m = ${state.observe} のとき、<strong>sin θ = ${observeSin.toFixed(4)}</strong>、<strong>θ = ${(observeTheta*180/Math.PI).toFixed(2)}°</strong> です。<br>d sin θ = mλ を満たします。`
       : `m = ${state.observe} は、現在の単色光では |sin θ|&gt;1 となるため、主極大は現れません。`;
@@ -55,5 +91,5 @@
       : `現在の ${observed.name}（${observed.wavelength} nm）では最大 ${max} 次まで存在します。表示している端の次数 m=±${shown} は θ=±${limit.toFixed(2)}°です。`;
     root.querySelector('[data-orders]').textContent=Array.from({length:shown*2+1},(_,i)=>`m=${i-shown}`).join('　');
   }
-  update();draw();window.addEventListener('resize',draw);
+  update();draw();new ResizeObserver(draw).observe(canvas);
 })();

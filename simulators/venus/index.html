@@ -74,19 +74,19 @@
         <label><input type="radio" name="scaleMode" value="real"> 実寸</label>
         <span style="margin-left:18px"></span>
         <label class="mono">ズーム(A):</label>
-        <input id="zoomA" type="range" min="0.6" max="2.5" step="0.05" value="1.0" />
+        <input id="zoomA" aria-label="ズーム A" type="range" min="0.6" max="2.5" step="0.05" value="1.0" />
         <span id="zoomVal" class="small mono"></span>
         <span style="margin-left:18px"></span>
         <label class="mono">緯度 φ (観測地):</label>
-        <input id="lat" type="range" min="-60" max="60" step="1" value="35" />
+        <input id="lat" aria-label="観測地の緯度（度）" type="range" min="-60" max="60" step="1" value="35" />
         <span id="latVal" class="small mono pill"></span>
         <span style="margin-left:18px"></span>
         <label class="mono">速度:</label>
-        <input id="speed" type="range" min="0" max="10" step="0.1" value="2" />
+        <input id="speed" aria-label="再生速度" type="range" min="0" max="10" step="0.1" value="2" />
         <span id="speedVal" class="small mono"></span>
         <span style="margin-left:18px"></span>
         <label class="mono">時刻 (日):</label>
-        <input id="time" type="range" min="0" max="3652.5" step="5" value="0" />
+        <input id="time" aria-label="時刻（日）" type="range" min="0" max="3652.5" step="5" value="0" />
         <span id="timeVal" class="small mono"></span>
         <div class="btns" style="margin-left:auto">
           <button id="playBtn">▶ 再生</button>

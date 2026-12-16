@@ -88,7 +88,28 @@
     ctx.strokeStyle = "#98a2b3"; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, top + graphH); ctx.lineTo(left + graphW, top + graphH); ctx.stroke();
     label(ctx, visual.xLabel || "x", left + graphW, top + graphH + 22, "#667085", 12, "right");
-    label(ctx, visual.yLabel || "y", 8, top+9, "#667085", 11, "left");
+    label(ctx, visual.yLabel || "y", 8, visual.maximum ? top-21 : top+9, "#667085", 11, "left");
+    if (visual.speeds) {
+      // Both arrows use the same metre scale as the 12 m x-axis.
+      const names=["位相","群"], colors=["#2364aa","#b33737"];
+      visual.speeds.forEach((speed,i)=>{
+        if (i && visual.uniform) return;
+        const y=height-35+21*i;
+        const dx=graphW*speed*.5/12;
+        arrow(ctx,left,y,left+dx,y,colors[i],2);
+        label(ctx,names[i],left-10,y,colors[i],12,"right");
+        label(ctx,fmt(.5*speed,2)+" m",left+dx+6,y,colors[i],12);
+      });
+
+    }
+    if (visual.maximum) {
+      for (const part of [0, .25, .5, .75, 1]) {
+        const y=top+(1-part)*graphH;
+        if (part) segment(ctx,left,y,left+graphW,y,"#c3cedc",1);
+        label(ctx,String(visual.maximum*part),left-6,y,"#344054",12,"right");
+      }
+      label(ctx,"0",left,top+graphH+22,"#475467",12,"center");
+    }
     (visual.curves || []).forEach(item => plot(ctx, item.points, left, top, graphW, graphH, item.color || "#2364aa", item.width || 3, item.dashed));
     if (Number.isFinite(visual.markerX)) {
       const x = left + clamp(visual.markerX, 0, 1) * graphW;
@@ -172,10 +193,16 @@
     const largestScale = Math.max(referenceScale,diffusionScale);
     const reach = largestScale*brownianReach[Math.ceil(v.duration/brownianStep)];
     const halfSpan = 4*2**Math.max(0,Math.ceil(Math.log2(Math.max(1,reach/4))));
-    const px = Math.min(w*.43,h*.34)/halfSpan, barLength=halfSpan/4;
+    const px = Math.min(w*.43,h*.34,h/2-55)/halfSpan, barLength=halfSpan/4;
     const point = ([x,y],scale) => [cx+x*scale*px,cy+y*scale*px];
-    label(ctx,"青い円は二乗平均平方根の変位",w/2,21,"#2364aa",14,"center");
-    label(ctx,"灰色の軌跡は初期条件での比較用",w/2,42,"#667085",12,"center");
+    // A one-second reference is independent of the elapsed time. At t=0 the particle is still at the origin.
+    const oneSecond = Math.sqrt(4*v.diffusion)*1e6;
+    label(ctx,"青の実線　現在の広がり "+fmt(v.rms)+" μm",w/2,19,"#184d91",14,"center");
+    label(ctx,"紫の破線　1秒後の理論値 "+fmt(oneSecond)+" μm",w/2,40,"#7844af",13,"center");
+    ctx.save();
+    ctx.setLineDash([5,4]); ctx.strokeStyle="#8044b6"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(cx,cy,oneSecond*px,0,TAU); ctx.stroke();
+    ctx.restore();
     ctx.beginPath(); ctx.arc(cx,cy,v.rms*px,0,TAU); ctx.strokeStyle="#2364aa"; ctx.lineWidth=2; ctx.stroke();
     for(const [scale,color] of [[referenceScale,"#8995a5"],[diffusionScale,"#c2413b"]]) {
       ctx.beginPath(); v.path.forEach((p,i) => i ? ctx.lineTo(...point(p,scale)) : ctx.moveTo(...point(p,scale)));
@@ -183,7 +210,7 @@
     }
     dot(ctx,cx,cy,3,"#344054"); dot(ctx,...point(v.path[v.path.length-1],diffusionScale),4,"#c2413b");
     segment(ctx,18,h-35,18+barLength*px,h-35,"#344054",3);
-    label(ctx,fmt(barLength)+" μm",18,h-18); label(ctx,"赤は同じ乱数で追った1粒子",w-12,h-18,"#c2413b",12,"right");
+    label(ctx,fmt(barLength)+" μm",18,h-18); label(ctx,"灰色は初期条件　赤は現在の粒子",w-12,h-18,"#80302b",12,"right");
   }
 
   function drawBragg(ctx,w,h,v) {
@@ -323,7 +350,12 @@
           { a:[o.x+.055,o.y+.04], b:[o.x+.055,o.y+.04+.00135*o.mass*G], color:"#7c3aed" }
         ])
       });
-      visual.texts.push({text:"緑 ↑ 張力　 紫 ↓ 重力　 破線は出発点", x:.5, y:.97});
+      const finish=.56+s.height*.075;
+      const x=a<0 ? .17 : .83;
+      visual.lines.push({a:[x,.56], b:[x,finish], color:"#134e96",width:3});
+      for(const y of [.56,finish])visual.lines.push({a:[x-.035,y],b:[x+.035,y],color:"#134e96",width:2});
+      visual.texts.push({text:"上限 "+fmt(s.height)+" m",x,y:finish+.062,color:"#134e96"});
+      visual.texts.push({text:"緑 ↑ 張力　 紫 ↓ 重力　 破線は出発点", x:.5, y:.955,size:12});
       return { metrics: [metric("加速度（右のおもりの下向きが正）", fmt(a)+" m/s²"),
         metric("運動中の張力", fmt(tension)+" N"), metric("各おもりの移動距離", fmt(distance)+" m"),
         metric("観察時刻", fmt(t)+" s")], visual };
@@ -382,8 +414,12 @@
         arrow(ctx,cx,cy,cx,cy+basis*G,"#7c3aed");
         arrow(ctx,cx,cy,cx-basis*normal*Math.sin(th),cy-basis*normal*Math.cos(th),"#087f5b");
         if(Math.abs(friction)>.002) arrow(ctx,cx,cy,cx-basis*friction*dx,cy-basis*friction*dy,"#c2413b");
-        label(ctx,ratio<=s.mu?"摩擦限界内":"必要な摩擦力が限界を超える",cx,24,"#344054",15,"center");
-        label(ctx,"中心は左　緑は垂直抗力、赤は必要な摩擦力",cx,h-24,"#344054",12,"center");
+        const left=w*.12, right=w*.88, span=(right-left)/Math.max(.8,ratio);
+        label(ctx,(ratio<=s.mu?"摩擦限界内":"滑り出す")+"　必要 "+fmt(ratio,2)+" ／ 限界 μ = "+fmt(s.mu,2),cx,20,"#344054",w<450?13:15,"center");
+        segment(ctx,left,41,right,41,"#dde4ed",6);
+        if(s.mu>0)segment(ctx,left,41,left+span*s.mu,41,"#087f5b",6);
+        dot(ctx,left+span*ratio,41,5,"#c2413b");
+        label(ctx,"中心は左　緑は垂直抗力、赤は必要な摩擦力",cx,h-19,"#344054",12,"center");
       }};
       return { metrics: [metric("設計速度", `${fmt(design)} m/s`), metric("必要な摩擦/質量", `${fmt(friction)} N/kg`), metric("|f|/N", fmt(ratio)), metric("走行判定", ratio <= s.mu ? "摩擦限界内" : "滑り出す")], visual: figure };
     }
@@ -582,7 +618,7 @@
   add("brownian-diffusion", {
     timeRelevant: true,
     title: "ブラウン運動と拡散", subtitle: "熱運動と平均二乗変位", lead: "液体分子の熱運動による微粒子の不規則運動を、拡散係数と結び付けます。",
-    formula: "D = kBT/(6πηr)\n2次元：⟨r²⟩ = 4Dt", focus: "個々の軌跡は予測できなくても、平均二乗変位には規則性があります。",
+    formula: "D = kBT/(6πηr)\n2次元：⟨r²⟩ = 4Dt", focus: "円の半径は、原点からの変位の二乗平均平方根です。紫の破線は1秒後の理論値を示します。赤と灰色の軌跡は、同じ乱数を使って比べています。",
     controls: [range("temperature", "温度 T", 250, 400, 5, 300, " K"), range("radius", "粒子半径 r", .05, 2, .05, .5, " μm"), range("viscosity", "粘性率 η", .2, 5, .1, 1, " mPa·s"), range("time", "観察時間", 1, 60, 1, 20, " s")],
     duration: s => s.time,
     calc(s, t) {
@@ -708,13 +744,13 @@
   add("wave-packet", {
     timeRelevant: true,
     title: "波束と群速度", subtitle: "位相速度と包絡線の移動", lead: "近い波数をもつ2つの波を重ね、細かい波と包絡線が異なる速度で進む様子を観察します。",
-    formula: "y = cos(k₁x−ω₁t)+cos(k₂x−ω₂t)\nvₚ=ω/k,  v_g=Δω/Δk", focus: "情報やエネルギーのまとまりは、一般に群速度で移動します。",
+    formula: "y = cos(k₁x−ω₁t)+cos(k₂x−ω₂t)\nω = ck + βk²\nvₚ=(ω₁+ω₂)/(k₁+k₂)　v_g=Δω/Δk", focus: "青い波の山と、赤い包絡線の山の進み方を比べます。2つの波数が等しいときは単一の波になり、群速度は極限値を示します。",
     controls: [range("k1", "波数 k₁", 2, 20, .5, 8, " rad/m"), range("k2", "波数 k₂", 2.5, 22, .5, 10, " rad/m"), range("speed", "基準速度 c", .2, 5, .1, 1.5, " m/s"), range("dispersion", "分散係数 β", 0, .3, .01, .08, " m²/s")],
     calc(s,t) {
-      const w1=s.speed*s.k1+s.dispersion*s.k1**2,w2=s.speed*s.k2+s.dispersion*s.k2**2, vp=(w1/s.k1+w2/s.k2)/2, vg=(w2-w1)/(s.k2-s.k1);
+      const w1=s.speed*s.k1+s.dispersion*s.k1**2,w2=s.speed*s.k2+s.dispersion*s.k2**2, vp=(w1+w2)/(s.k1+s.k2), vg=s.speed+s.dispersion*(s.k1+s.k2);
       const points=Array.from({length:241},(_,i)=>{const x=i/240*12;const y=(Math.cos(s.k1*x-w1*t)+Math.cos(s.k2*x-w2*t))/2;return [i/240,.5+.42*y];});
       const envelope=Array.from({length:241},(_,i)=>{const x=i/240*12;const a=Math.abs(Math.cos((s.k2-s.k1)*x/2-(w2-w1)*t/2));return [i/240,.5+.42*a];});
-      return { metrics:[metric("位相速度",`${fmt(vp)} m/s`),metric("群速度",`${fmt(vg)} m/s`),metric("Δk",`${fmt(s.k2-s.k1)} rad/m`),metric("Δω",`${fmt(w2-w1)} rad/s`)],visual:graph({title:"内部波と包絡線",xLabel:"x",yLabel:"振幅",curves:[{color:"#2364aa",points},{color:"#dc4c45",points:envelope,dashed:true}],legend:[{label:"合成波",color:"#2364aa"},{label:"包絡線",color:"#dc4c45"}]})};
+      return { metrics:[metric("位相速度",`${fmt(vp)} m/s`),metric(s.k1===s.k2?"群速度（極限値）":"群速度",`${fmt(vg)} m/s`),metric("Δk",`${fmt(s.k2-s.k1)} rad/m`),metric("Δω",`${fmt(w2-w1)} rad/s`)],visual:graph({title:s.k1===s.k2?"単一の波　0.5秒間の移動":"内部波と包絡線　0.5秒間の移動",speeds:[vp,vg],uniform:s.k1===s.k2,xLabel:"x (m)",yLabel:"振幅",curves:[{color:"#2364aa",points},{color:"#dc4c45",points:envelope,dashed:true}],legend:[{label:"合成波",color:"#2364aa"},{label:"包絡線",color:"#dc4c45"}]})};
     }
   });
 
@@ -783,6 +819,9 @@
     title:"電流がつくる磁場",subtitle:"直線電流・円形電流・ソレノイド",lead:"導線の形を切り替え、電流と距離・巻数による磁場の大きさを比較します。",
     formula:"直線：B=μ₀I/(2πr)\n円形：B=μ₀I/(2R)\nソレノイド：B=μ₀nI",focus:"右ねじの法則で、電流の向きから磁場の向きを判断します。",
     controls:[select("shape","導線","wire",[["wire","直線電流"],["loop","円形コイル"],["solenoid","ソレノイド"]]),range("current","電流 I",-20,20,.5,8," A"),range("size","距離／半径",1,50,1,10," cm"),range("turnDensity","単位長さ当たり巻数 n",100,3000,50,1000," 回/m")],
+    available(s,key) {
+      return key==="turnDensity" ? s.shape==="solenoid" : key!=="size" || s.shape!=="solenoid";
+    },
     calc(s){const absI=Math.abs(s.current),r=s.size/100;let field,labelText;if(s.shape==="wire"){field=MU0*absI/(2*Math.PI*r);labelText="同心円状";}else if(s.shape==="loop"){field=MU0*absI/(2*r);labelText="中心軸方向";}else{field=MU0*s.turnDensity*absI;labelText="内部でほぼ一様";}const direction=s.current===0?"磁場なし":s.current>0?"正方向":"負方向";const sign=Math.sign(s.current), size=.09+.22*s.size/50, amplitude=.18*field/(field+.00004);
       const lines=[], paths=[], arrows=[], texts=[];
       if(s.shape==="wire" || s.shape==="loop"){
@@ -799,7 +838,7 @@
         paths.push({points:Array.from({length:181},(_,i)=>[.15+.7*i/180,.5+.14*Math.sin(TAU*(3+s.turnDensity/170)*i/180)]),color:"#b45309",width:3});
         if(sign) arrows.push({a:[.5-amplitude*sign,.5],b:[.5+amplitude*sign,.5],color:"#087f5b"});
       }
-      texts.push({text:sign===0?"電流がゼロのため磁場は生じない":"⊙ 手前向き　⊗ 奥向き",x:.5,y:.86});
+      texts.push({text:sign===0?"電流がゼロのため磁場は生じない":s.shape==="solenoid"?"緑の矢印は内部の磁場の向き":"⊙ 手前向き　⊗ 奥向き",x:.5,y:.88});
       const figure=diagram({title:labelText+"の磁場",lines,polylines:paths,arrows,texts});
       return{metrics:[metric("磁束密度 B",`${fmt(field)} T`),metric("μT表示",`${fmt(field*1e6)} μT`),metric("磁場の形",labelText),metric("向き",direction)],visual: figure};}
   });
@@ -890,11 +929,11 @@
       const outside=maxPasses<1?"初回の半周前に電極外":"非相対論近似の範囲外";
       const passes=Math.min(maxPasses,t*frequency/8e6);
       const visual={draw(ctx,w,h){
-        const cx=w*.5, cy=h*.51, size=Math.min(w*.39,h*.32);
+        const viewW=w-116, cx=viewW*.5, cy=h*.49, size=Math.min(viewW*.39,(h-100)*.46);
         const fieldWidth=.035*2**Math.max(0,Math.ceil(Math.log2(2*firstRadius*Math.sqrt(maxPasses)/.035)));
         const scale=size/fieldWidth;
         const electrodeRadius=Math.min(s.radius*scale,Math.hypot(w,h));
-        ctx.save();ctx.beginPath();ctx.rect(8,42,w-16,h-98);ctx.clip();
+        ctx.save();ctx.beginPath();ctx.rect(8,42,viewW-16,h-98);ctx.clip();
         ctx.fillStyle="#e8eff6";ctx.beginPath();ctx.arc(cx,cy,electrodeRadius,0,TAU);ctx.fill();
         segment(ctx,cx,42,cx,h-52,"#fff",5);
         let gapY=cy, px=cx, py=cy;
@@ -910,8 +949,16 @@
           gapY=py;
         }
         ctx.stroke();dot(ctx,px,py,6,"#dc4c45");ctx.restore();
+        // Show the full electrode on a separate fixed scale, outside the local orbit view.
+        const x=w-56, y=101;
+        ctx.fillStyle="#fbfdff";ctx.fillRect(x-52,y-57,104,114);
+        const radius=34*s.radius/2;
+        ctx.beginPath();ctx.arc(x,y,radius,0,TAU);ctx.strokeStyle="#54677e";ctx.lineWidth=2;ctx.stroke();
+        segment(ctx,x,y,x+radius,y,"#c2413b",3);
+        label(ctx,"R "+fmt(s.radius)+" m",x,y+46,"#344054",12,"center");
+        label(ctx,"全体  q = +"+s.charge+"e",x,y-44,"#344054",11,"center");
         segment(ctx,cx-size*.25,h-42,cx+size*.25,h-42,"#087f5b",3);
-        label(ctx,"入射直後の軌道　表示1秒＝62.5 ns",cx,24,"#344054",15,"center");
+        label(ctx,"入射直後の軌道　表示1秒＝62.5 ns",w*.5,24,"#344054",15,"center");
         label(ctx,"緑の目盛り "+fmt(fieldWidth*50)+" cm",cx,h-24,"#475467",12,"center");
       }};
       return {metrics:[metric("高周波周波数",fmt(frequency)+" Hz"),metric("最大速度",classical?fmt(vmax)+" m/s":outside),
@@ -936,7 +983,10 @@
     title:"ホイートストンブリッジ",subtitle:"電位差と平衡条件",lead:"4つの抵抗で橋形回路を作り、中点間の電位差が0になる抵抗比を探します。",
     formula:"平衡条件：R₁/R₂ = R₃/Rx\nRx = R₂R₃/R₁",focus:"平衡時は検流計に電流が流れず、電源電圧に依存せず抵抗比だけで決まります。",
     controls:[range("r1","抵抗 R₁",1,100,1,20," Ω"),range("r2","抵抗 R₂",1,100,1,40," Ω"),range("r3","抵抗 R₃",1,100,1,30," Ω"),range("rx","未知抵抗 Rx",1,200,1,60," Ω"),range("voltage","電源電圧",1,24,.5,6," V")],
-    calc(s){const left=s.voltage*s.r2/(s.r1+s.r2),right=s.voltage*s.rx/(s.r3+s.rx),delta=left-right,balance=s.r2*s.r3/s.r1;return{metrics:[metric("左中点電位",`${fmt(left)} V`),metric("右中点電位",`${fmt(right)} V`),metric("検流計電位差",`${fmt(delta)} V`),metric("平衡となるRx",`${fmt(balance)} Ω`),metric("判定",Math.abs(delta)<1e-10?"平衡":"不平衡")],visual:diagram({title:Math.abs(delta)<1e-10?"検流計電流は0":"検流計に電流が流れる",polylines:[{points:[[.5,.12],[.18,.5],[.5,.88],[.82,.5],[.5,.12]],color:"#344054",width:4}],rects:[{x:.29,y:.25,w:.13,h:.08,fill:"#fff4d8",stroke:"#b45309"},{x:.29,y:.68,w:.13,h:.08,fill:"#fff4d8",stroke:"#b45309"},{x:.58,y:.25,w:.13,h:.08,fill:"#fff4d8",stroke:"#b45309"},{x:.58,y:.68,w:.13,h:.08,fill:"#fff4d8",stroke:"#b45309"}],lines:[{a:[.18,.5],b:[.82,.5],color:Math.abs(delta)<1e-10?"#087f5b":"#dc4c45",width:4}],circles:[{x:.5,y:.5,r:23,color:Math.abs(delta)<1e-10?"#087f5b":"#dc4c45"}],arrows:Math.abs(delta)<1e-10?[]:[{a:[.5,.47],b:[.5+.24*Math.tanh(delta/2),.47],color:"#f59e0b"}],texts:[{text:`R₁ ${s.r1}Ω`,x:.35,y:.22},{text:`R₂ ${s.r2}Ω`,x:.35,y:.79},{text:`R₃ ${s.r3}Ω`,x:.65,y:.22},{text:`Rx ${s.rx}Ω`,x:.65,y:.79},{text:"G",x:.5,y:.5,color:"#ffffff",size:18}]})};}
+    calc(s){const left=s.voltage*s.r2/(s.r1+s.r2),right=s.voltage*s.rx/(s.r3+s.rx),delta=left-right,balance=s.r2*s.r3/s.r1;return{metrics:[metric("左中点電位",`${fmt(left)} V`),metric("右中点電位",`${fmt(right)} V`),metric("検流計電位差",`${fmt(delta)} V`),metric("平衡となるRx",`${fmt(balance)} Ω`),metric("判定",Math.abs(delta)<1e-10?"平衡":"不平衡")],visual:diagram({title:Math.abs(delta)<1e-10?"検流計電流は0":"検流計に電流が流れる",polylines:[{points:[[.5,.12],[.18,.5],[.5,.88],[.82,.5],[.5,.12]],color:"#344054",width:4}],rects:[{x:.29,y:.25,w:.13,h:.08,fill:"#fff4d8",stroke:"#b45309"},{x:.29,y:.68,w:.13,h:.08,fill:"#fff4d8",stroke:"#b45309"},{x:.58,y:.25,w:.13,h:.08,fill:"#fff4d8",stroke:"#b45309"},{x:.58,y:.68,w:.13,h:.08,fill:"#fff4d8",stroke:"#b45309"}],lines:[{a:[.18,.5],b:[.82,.5],color:Math.abs(delta)<1e-10?"#087f5b":"#dc4c45",width:4}],circles:[{x:.5,y:.5,r:23,color:Math.abs(delta)<1e-10?"#087f5b":"#dc4c45"}],arrows:Math.abs(delta)<1e-10?[]:[{a:[.5,.47],b:[.5+.24*Math.tanh(delta/2),.47],color:"#f59e0b"}],texts:[{text:fmt(left)+" V",x:.16,y:.42,color:"#154b96"},
+      {text:fmt(right)+" V",x:.84,y:.42,color:"#154b96"},
+      {text:"電源 "+fmt(s.voltage)+" V",x:.5,y:.953},
+      {text:`R₁ ${s.r1}Ω`,x:.35,y:.22},{text:`R₂ ${s.r2}Ω`,x:.35,y:.79},{text:`R₃ ${s.r3}Ω`,x:.65,y:.22},{text:`Rx ${s.rx}Ω`,x:.65,y:.79},{text:"G",x:.5,y:.5,color:"#ffffff",size:18}]})};}
   });
 
   add("rutherford-scattering", {
@@ -1007,7 +1057,29 @@
     title:"核分裂連鎖反応",subtitle:"中性子増倍率と臨界",lead:"1世代の中性子が次世代に何個の核分裂を起こすかを増倍率kで表します。",
     formula:"Nₙ = N₀kⁿ\nk<1：未臨界, k=1：臨界, k>1：超臨界",focus:"制御棒は余分な中性子を吸収し、実効増倍率を1付近に保ちます。",
     controls:[range("initial","初期中性子数 N₀",1,20,1,4," 個"),range("factor","増倍率 k",.3,1.6,.05,1,""),range("generations","世代数",1,20,1,10," 世代")],
-    calc(s,t){const g=Math.min(s.generations,Math.floor(t*1.5)% (s.generations+1)),current=s.initial*s.factor**g,total=Math.abs(s.factor-1)<1e-9?s.initial*(g+1):s.initial*(s.factor**(g+1)-1)/(s.factor-1),end=s.initial*s.factor**s.generations,max=Math.max(s.initial,end,1);const points=Array.from({length:s.generations+1},(_,i)=>[i/s.generations,clamp((s.initial*s.factor**i)/max,0,1)]);const state=s.factor<.975?"未臨界":s.factor>1.025?"超臨界":"臨界";return{metrics:[metric("現在世代",`${g}`),metric("現在の中性子数",fmt(current)),metric("累積反応の目安",fmt(total)),metric("状態",state)],visual:graph({title:`${state}：世代ごとの中性子数`,xLabel:"世代",yLabel:"相対数",curves:[{color:state==="臨界"?"#087f5b":state==="超臨界"?"#dc4c45":"#2364aa",points}],markerX:g/s.generations,legend:[{label:"中性子数",color:state==="超臨界"?"#dc4c45":"#2364aa"}]})};}
+    calc(s,t) {
+      const g = Math.min(s.generations,Math.floor(t*1.5) % (s.generations+1));
+      const current = s.initial*s.factor**g;
+      const total = Math.abs(s.factor-1)<1e-9 ? s.initial*(g+1)
+        : s.initial*(s.factor**(g+1)-1)/(s.factor-1);
+      // A common 0–20 axis shows the effect of changing the initial count.
+      // Extend in steps when later points would otherwise run off the graph.
+      const peak = Math.max(s.initial,s.initial*s.factor**s.generations);
+      const maximum = 20 * 2**Math.max(0,Math.ceil(Math.log2(peak/20)));
+      const points = Array.from({length:s.generations+1},(_,i)=>[i/s.generations,s.initial*s.factor**i/maximum]);
+      const state = s.factor<.975?"未臨界":s.factor>1.025?"超臨界":"臨界";
+      const color = state==="臨界"?"#087f5b":state==="超臨界"?"#be3732":"#2364aa";
+      return {
+        metrics:[metric("現在世代",String(g)),metric("現在の中性子数",fmt(current)),metric("累積反応の目安",fmt(total)),metric("状態",state)],
+        visual: graph({
+          title: state+"　世代ごとの中性子数",
+          xLabel: s.generations+" 世代", yLabel: "個数",
+          curves: [{color,points}], maximum,
+          markerX:g/s.generations, markerY:current/maximum,
+          legend:[{label:"第"+g+"世代　"+fmt(current)+" 個（平均）",color}]
+        })
+      };
+    }
   });
 
   if (window.PHYSICS_LAB_ID === "radiation-shielding") add("radiation-shielding", window.RadiationLab);
@@ -1065,9 +1137,9 @@
     const controlsRoot = root.querySelector(".lab-controls");
     for (const control of scenario.controls) {
       state[control.key] = control.type === "range" ? Number(control.value) : control.value;
-      const field = document.createElement("label"); field.className = "lab-field";
+      const field = document.createElement("div"); field.className = "lab-field";
       const head = document.createElement("span"); head.className = "lab-field-head";
-      const caption = document.createElement("span"); caption.textContent = control.label;
+      const caption = document.createElement("label"); caption.textContent = control.label;
       const output = document.createElement("output"); head.append(caption, output); field.append(head);
       const input = document.createElement(control.type === "select" ? "select" : "input");
       if (control.type === "select") {
@@ -1076,7 +1148,8 @@
       } else {
         input.type = "range"; input.min = control.min; input.max = control.max; input.step = control.step; input.value = control.value;
       }
-      input.setAttribute("aria-label", control.label); field.append(input); controlsRoot.append(field);
+      window.PhysicsSimShell.bindControl(field, input, caption, output, control);
+      controlsRoot.append(field);
       inputs.set(control.key, { input, output, control });
       input.addEventListener("input", () => {
         state[control.key] = control.type === "range" ? Number(input.value) : input.value;
@@ -1089,20 +1162,22 @@
           playButton.textContent = playing ? "一時停止" : elapsed >= end ? "もう一度再生" : "再生";
           status.textContent = playing ? "再生中" : "時刻 "+fmt(elapsed)+" s";
         }
-        if (!timeRelevant) status.textContent = "条件を更新しました。図と結果を見比べてください。";
+        if (!timeRelevant) status.textContent = "条件を変更しました。図と結果を見比べてください。";
+        else if (!scenario.duration) status.textContent = playing
+          ? "再生中　変更した条件を反映しました。"
+          : "条件を変更しました。再生またはコマ送りで動きを確認できます。";
         updateOutputs(); render();
       });
     }
 
-    const compareConditions = ["coupled-pulley-dynamics", "rc-circuit", "lr-circuit", "xray-bragg", "brownian-diffusion", "fission-chain-reaction"].includes(window.PHYSICS_LAB_ID)
-      ? null : window.PhysicsSimShell.conditionComparison?.(root, scenario, state, render);
+    const compareConditions = window.PhysicsSimShell.conditionComparison(root, scenario, state, render);
     const canvas = root.querySelector("canvas");
     const ctx = canvas.getContext("2d");
     const metricsRoot = root.querySelector(".lab-readouts");
     const playButton = root.querySelector("[data-action=play]");
     const status = root.querySelector(".lab-status");
     const zoomLabel = root.querySelector("[data-zoom-label]");
-    let playing = false, elapsed = 0, visualTime = 0, lastFrame = performance.now(), metricSignature = "";
+    let playing = false, elapsed = 0, visualTime = 0, lastFrame = performance.now();
     const view = { zoom: 1, panX: 0, panY: 0, auto: true, dragging: false, pointerX: 0, pointerY: 0 };
 
     function updateOutputs() {
@@ -1118,18 +1193,6 @@
       const width = Math.max(1, Math.round(rect.width * dpr)), height = Math.max(1, Math.round(rect.height * dpr));
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
       return { width: rect.width, height: rect.height, dpr };
-    }
-
-    function updateMetrics(metrics) {
-      const signature = metrics.map(item => item.label).join("|");
-      if (signature !== metricSignature) {
-        metricsRoot.innerHTML = metrics.map(item => `<div class="lab-readout"><span></span><strong></strong></div>`).join("");
-        metricSignature = signature;
-      }
-      [...metricsRoot.children].forEach((node, index) => {
-        node.querySelector("span").textContent = metrics[index].label;
-        node.querySelector("strong").textContent = metrics[index].value;
-      });
     }
 
     function clampPan(width, height) {
@@ -1154,7 +1217,7 @@
         input.value = state.ratio; output.textContent = fmt(state.ratio,2);
       }
       const result = scenario.calc(state, timeRelevant ? elapsed : visualTime);
-      updateMetrics(result.metrics);
+      window.PhysicsSimShell.updateReadouts(metricsRoot, result.metrics);
       compareConditions?.(result,timeRelevant?elapsed:visualTime,size.width,size.height,
         (context,w,h,conditions,t,model)=>drawVisual(context,w,h,model.visual));
       ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);

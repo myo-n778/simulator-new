@@ -85,29 +85,29 @@
         <div class="ctrl">
           <div class="slider">
             <label>角度 θ [deg]</label>
-            <input id="thetaRange" type="range" min="0" max="89.9" step="0.1" value="55">
+            <input id="thetaRange" aria-label="はしごの角度 θ（度）" type="range" min="0" max="89.9" step="0.1" value="55">
             <output id="theta_out">55.0°</output>
-            <input id="thetaNum" type="number" min="0" max="89.9" step="0.1" value="55.0">
+            <input id="thetaNum" aria-label="はしごの角度 θ（度）" type="number" min="0" max="89.9" step="0.1" value="55.0">
           </div>
           <div class="slider">
             <label>棒の質量 m<sub>L</sub> [kg]</label>
-            <input id="mRange" type="range" min="0" max="200" step="0.1" value="1.0">
+            <input id="mRange" aria-label="はしごの質量（kg）" type="range" min="0" max="200" step="0.1" value="1.0">
             <output id="m_out">1.0</output>
-            <input id="mNum" type="number" min="0" max="200" step="0.1" value="1.0">
+            <input id="mNum" aria-label="はしごの質量（kg）" type="number" min="0" max="200" step="0.1" value="1.0">
           </div>
           <label class="chk"><input type="checkbox" id="personToggle"> 人を有効（描画＆力に反映）</label>
           <div id="personBlock" class="off">
             <div class="slider">
               <label>人の質量 m<sub>p</sub> [kg]</label>
-              <input id="mpRange" type="range" min="0" max="200" step="0.1" value="60.0">
+              <input id="mpRange" aria-label="人の質量（kg）" type="range" min="0" max="200" step="0.1" value="60.0">
               <output id="mp_out">60.0</output>
-              <input id="mpNum" type="number" min="0" max="200" step="0.1" value="60.0">
+              <input id="mpNum" aria-label="人の質量（kg）" type="number" min="0" max="200" step="0.1" value="60.0">
             </div>
             <div class="slider">
               <label>人の位置 s_UI [1→0]</label>
-              <input id="spRange" type="range" min="0" max="1" step="0.01" value="0.50">
+              <input id="spRange" aria-label="はしご上の人の位置" type="range" min="0" max="1" step="0.01" value="0.50">
               <output id="sp_out">0.50</output>
-              <input id="spNum" type="number" min="0" max="1" step="0.01" value="0.50">
+              <input id="spNum" aria-label="はしご上の人の位置" type="number" min="0" max="1" step="0.01" value="0.50">
             </div>
           </div>
 
@@ -115,15 +115,15 @@
             <div class="title">静止摩擦 μ<sub>s</sub></div>
             <div class="slider">
               <label>床 μ<sub>s,床</sub></label>
-              <input id="mufsRange" type="range" min="0" max="1.5" step="0.01" value="0.40">
+              <input id="mufsRange" aria-label="床の静止摩擦係数" type="range" min="0" max="1.5" step="0.01" value="0.40">
               <output id="mufs_out">0.40</output>
-              <input id="mufsNum" type="number" min="0" max="1.5" step="0.01" value="0.40">
+              <input id="mufsNum" aria-label="床の静止摩擦係数" type="number" min="0" max="1.5" step="0.01" value="0.40">
             </div>
             <div class="slider">
               <label>壁 μ<sub>s,壁</sub></label>
-              <input id="muwsRange" type="range" min="0" max="1.5" step="0.01" value="0.00">
+              <input id="muwsRange" aria-label="壁の静止摩擦係数" type="range" min="0" max="1.5" step="0.01" value="0.00">
               <output id="muws_out">0.00</output>
-              <input id="muwsNum" type="number" min="0" max="1.5" step="0.01" value="0.00">
+              <input id="muwsNum" aria-label="壁の静止摩擦係数" type="number" min="0" max="1.5" step="0.01" value="0.00">
             </div>
           </div>
 
@@ -131,15 +131,15 @@
             <div class="title">動摩擦 μ<sub>k</sub></div>
             <div class="slider">
               <label>床 μ<sub>k,床</sub></label>
-              <input id="mufkRange" type="range" min="0" max="1.5" step="0.01" value="0.30">
+              <input id="mufkRange" aria-label="床の動摩擦係数" type="range" min="0" max="1.5" step="0.01" value="0.30">
               <output id="mufk_out">0.30</output>
-              <input id="mufkNum" type="number" min="0" max="1.5" step="0.01" value="0.30">
+              <input id="mufkNum" aria-label="床の動摩擦係数" type="number" min="0" max="1.5" step="0.01" value="0.30">
             </div>
             <div class="slider">
               <label>壁 μ<sub>k,壁</sub></label>
-              <input id="muwkRange" type="range" min="0" max="1.5" step="0.01" value="0.00">
+              <input id="muwkRange" aria-label="壁の動摩擦係数" type="range" min="0" max="1.5" step="0.01" value="0.00">
               <output id="muwk_out">0.00</output>
-              <input id="muwkNum" type="number" min="0" max="1.5" step="0.01" value="0.00">
+              <input id="muwkNum" aria-label="壁の動摩擦係数" type="number" min="0" max="1.5" step="0.01" value="0.00">
             </div>
           </div>
 

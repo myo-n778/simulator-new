@@ -700,17 +700,17 @@
         <div class="control-list">
           <div class="control" data-control="v0">
             <label><span>初速度 v0 [m/s]</span><input id="v0n" type="number" step="0.1"></label>
-            <input id="v0" type="range" min="1" max="80" step="0.1">
+            <input id="v0" aria-label="初速度 v₀（m/s）" type="range" min="1" max="80" step="0.1">
           </div>
           <div class="control" data-control="angle">
             <label><span>射角 θ [deg]</span><input id="angn" type="number" step="0.1"></label>
-            <input id="ang" type="range" min="-10" max="85" step="0.1">
+            <input id="ang" aria-label="射角 θ（度）" type="range" min="-10" max="85" step="0.1">
           </div>
           <div class="control" data-control="g">
             <label><span>重力 g [m/s²]</span><input id="gn" type="number" step="0.1"></label>
-            <input id="g" type="range" min="1" max="20" step="0.1">
+            <input id="g" aria-label="重力加速度 g（m/s²）" type="range" min="1" max="20" step="0.1">
           </div>
-          <label class="check-row"><span>軌道表示</span><input id="trace" type="checkbox"></label>
+          <label class="check-row"><span>軌道表示</span><input id="trace" aria-label="軌跡を残す" type="checkbox"></label>
         </div>
       </section>
 
@@ -720,47 +720,47 @@
           <div class="subgrid">
             <div class="control">
               <label><span>初期位置 x0 [m]</span><input id="x0n" type="number" step="0.1"></label>
-              <input id="x0" type="range" min="-10" max="30" step="0.1">
+              <input id="x0" aria-label="初期位置 x₀（m）" type="range" min="-10" max="30" step="0.1">
             </div>
             <div class="control">
               <label><span>初期高さ y0 [m]</span><input id="y0n" type="number" step="0.1"></label>
-              <input id="y0" type="range" min="0" max="30" step="0.1">
+              <input id="y0" aria-label="初期高さ y₀（m）" type="range" min="0" max="30" step="0.1">
             </div>
           </div>
-          <label class="check-row"><span>壁を表示</span><input id="showWall" type="checkbox"></label>
+          <label class="check-row"><span>壁を表示</span><input id="showWall" aria-label="壁を表示" type="checkbox"></label>
           <div class="subgrid">
             <div class="control">
               <label><span>壁位置 xw [m]</span><input id="wxn" type="number" step="0.1"></label>
-              <input id="wx" type="range" min="-10" max="80" step="0.1">
+              <input id="wx" aria-label="壁の位置（m）" type="range" min="-10" max="80" step="0.1">
             </div>
             <div class="control">
               <label><span>壁高さ hw [m]</span><input id="whn" type="number" step="0.1"></label>
-              <input id="wh" type="range" min="0" max="40" step="0.1">
+              <input id="wh" aria-label="壁の高さ（m）" type="range" min="0" max="40" step="0.1">
             </div>
           </div>
           <div class="subgrid">
             <div class="control">
               <label><span>壁反発 ew</span><input id="ewn" type="number" step="0.01"></label>
-              <input id="ew" type="range" min="0" max="1" step="0.01">
+              <input id="ew" aria-label="壁の反発係数" type="range" min="0" max="1" step="0.01">
             </div>
             <div class="control">
               <label><span>地面反発 eg</span><input id="egn" type="number" step="0.01"></label>
-              <input id="eg" type="range" min="0" max="1" step="0.01">
+              <input id="eg" aria-label="地面の反発係数" type="range" min="0" max="1" step="0.01">
             </div>
           </div>
           <div class="subgrid">
             <div class="control">
               <label><span>時間刻み dt [s]</span><input id="dtn" type="number" step="0.001"></label>
-              <input id="dt" type="range" min="0.001" max="0.05" step="0.001">
+              <input id="dt" aria-label="時間刻み（s）" type="range" min="0.001" max="0.05" step="0.001">
             </div>
             <div class="control">
               <label><span>タイムスケール</span><input id="speedn" type="number" step="0.1"></label>
-              <input id="speed" type="range" min="0.1" max="3" step="0.1">
+              <input id="speed" aria-label="再生速度" type="range" min="0.1" max="3" step="0.1">
             </div>
           </div>
           <div class="subgrid">
             <label class="check-row"><span>理論軌道</span><input id="showTheory" type="checkbox"></label>
-            <label class="check-row"><span>グリッド</span><input id="showGrid" type="checkbox"></label>
+            <label class="check-row"><span>グリッド</span><input id="showGrid" aria-label="グリッドを表示" type="checkbox"></label>
           </div>
           <label class="check-row"><span>地面到達で停止</span><input id="stopOnGround" type="checkbox"></label>
           <div class="view-tools">

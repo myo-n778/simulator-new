@@ -397,7 +397,8 @@ async function check(v, context) {
           }
         }
       }
-      if (await p.locator(".lab-comparison summary").count()) {
+      assert.equal(await p.locator(".lab-comparison summary").count(), 1, "missing lab comparison");
+      {
         await p.locator(".lab-comparison summary").click();
         await wait(p, 100);
         s.compare = await p
@@ -488,6 +489,7 @@ async function check(v, context) {
       ![s.desktopWidth, s.landscapeWidth, s.tabletWidth, s.phoneWidth, s.smallWidth].some((w) => w > 1),
       "page overflows",
     );
+    assert(s.direct, "representative change required additional playback");
     assert(s.changed, "no detected visual change");
     assert(s.reset !== false, "reset did not restore readings");
   } catch (e) {

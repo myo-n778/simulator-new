@@ -456,3 +456,38 @@ select { font: inherit; }
   .lab-comparison > div:empty { display: none; }
   .lab-comparison > div:not(:empty) { margin-top: 4px; }
 }
+
+/* Keep the conditions and the outcome legible independently of the drawing scale. */
+.lab-field[hidden] { display: none; }
+.lab-field-head label { cursor: pointer; }
+.lab-field.is-changed .lab-field-head { color: #144f91; }
+.lab-field.is-changed { box-shadow: -4px 0 0 #1765b9; border-radius: 3px; background: #edf5ff; }
+.lab-field:focus-within .lab-field-head label { text-decoration: underline; text-underline-offset: 3px; }
+.lab-comparison > p.lab-compare-change {
+  grid-column: 1 / -1; padding: 7px 10px; background: #eef5ff; color: #123f79;
+  font-weight: 650; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.lab-compare-mode {
+  display: block; margin: 10px 0 4px auto; max-width: 100%; min-height: 42px;
+  font: inherit; font-size: 16px; color: #163555; background: white;
+  padding: 6px 12px; border: 1px solid #7b91aa; border-radius: 6px;
+}
+.lab-compare-pair { gap: 12px; align-items: start; }
+.lab-compare-pair:not([data-mode="pair"])[data-mode] { grid-template-columns: minmax(0, 1fr); }
+.lab-compare-pair figcaption {
+  display: grid; gap: 2px; color: #20374d; line-height: 1.45; padding: 8px 10px;
+  overflow-wrap: anywhere; background: #f0f3f7; font-variant-numeric: tabular-nums;
+}
+.lab-compare-pair figure:last-child figcaption { color: #133f78; background: #e3f0ff; }
+.lab-compare-pair figcaption strong { font-size: 17px; }
+.lab-compare-pair figcaption span { font-size: 16px; }
+.lab-compare-row { overflow-wrap: anywhere; }
+.lab-compare-track::after { content: ""; position: absolute; inset: -1px auto -1px var(--zero); border-left: 1px solid #475467; }
+.lab-comparison :is(button,summary,select):focus-visible { outline: 3px solid #1253af; outline-offset: 2px; }
+@media (max-width: 900px) {
+  .lab-compare-pair { grid-template-columns: minmax(0,1fr); }
+  .lab-comparison summary { min-height: 42px; background: #eaf2fc; padding: 10px 8px; border-radius: 6px; }
+  .lab-compare-track { height: 8px; margin-top: 5px; }
+  .lab-field-head { flex-wrap: wrap; gap: 2px 6px; }
+  .lab-field output { margin-left: auto; }
+}

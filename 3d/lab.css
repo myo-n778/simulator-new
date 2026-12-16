@@ -14,8 +14,8 @@ aside,.guide{padding:16px}.field,#transport{border-top:1px solid var(--edge);pad
 }
 
 /* Preserve the view size and give both parameter and time sliders a full row. */
+input[type=range] { min-height:40px; margin:0; }
 @media (min-width:761px) {
-  input[type=range] { min-height:40px; margin:0; }
   .field, #transport { margin-top:8px; padding-top:8px; }
   .field label, #transport label, .guide p { font-size:15px; }
   .readings span, .legend { font-size:14px; }

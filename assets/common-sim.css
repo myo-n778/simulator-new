@@ -137,6 +137,7 @@ html[data-sim] .sim-shell-back:focus-visible {
   }
   html[data-sim] .sim-shell-heading {
     white-space: normal;
+    text-wrap: balance;
     font-size: 14px;
   }
 }
@@ -484,15 +485,20 @@ html[data-sim] #rtVals {
   }
 }
 
-/* Room to grab the slider even in a short desktop browser window. */
-@media (min-width: 761px) {
-  html[data-sim] input[type="range"]:where(:not(.physics-lab *, .air *)) {
-    min-height: 36px;
-    vertical-align: middle;
-    scroll-margin-block: 80px 12px;
-  }
-  /* This zoom slider runs vertically. */
-  html[data-sim="gas-molecule"] #zoomSlider { min-width: 36px; }
+/* The hit area should also cover a finger above or below the track. */
+html[data-sim] input[type="range"]:where(:not(.physics-lab *, .air *)) {
+  min-height: 36px;
+  vertical-align: middle;
+  scroll-margin-block: 80px 12px;
+}
+html[data-sim="gas-molecule"] #zoomSlider { min-width: 36px; }
+@media (max-width: 760px) {
+  html[data-sim] input[type="range"]:where(:not(.physics-lab *, .air *)) { min-height: 40px; }
+}
+html[data-sim] :is(input[type="range"], input[type="number"], select):focus-visible {
+  outline: 3px solid #2074d4;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 2px #fff;
 }
 
 /* A previous Plotly width must not hold open the grid during a resize. */
@@ -505,4 +511,72 @@ html[data-sim="planet-retrograde"] .controls { top: 68px; }
 html[data-sim="planet-retrograde"] .controls:has(details[open]) { position: static; }
 @media (max-height: 740px) {
   html[data-sim="planet-retrograde"] .controls { position: static; }
+}
+
+/* Plotly must shrink inside a grid track before it can measure its container. */
+html[data-sim=wave] .wrap { grid-template-columns: minmax(294px,340px) minmax(0,1fr); align-items:start; gap:14px; padding:12px; }
+html[data-sim=wave] .wrap .card, html[data-sim=wave] .row > * { min-width:0; box-sizing:border-box; }
+html[data-sim=wave] .wrap .row { grid-template-columns: 96px minmax(0,1fr) 76px; }
+html[data-sim=wave] .controls { padding:12px; gap:8px; }
+html[data-sim=wave] .controls input { min-height:36px; margin:0; font-size:16px; }
+html[data-sim=wave] .actions { gap:6px; justify-content:space-between; }
+html[data-sim=wave] .actions button { min-height:40px; font-weight:700; padding:6px; font-size:14px; }
+html[data-sim=wave] .wave-plot { position:sticky; top:64px; overflow:clip; }
+html[data-sim=wave] .wave-plot .head { display:flex; align-items:center; padding:7px 10px; gap:6px; font-size:14px; flex-wrap:wrap; }
+html[data-sim=wave] #waveScale { min-height:36px; color:#142440; background:#f0f6ff; border:1px solid #a7bfd8; border-radius:6px; font-size:14px; padding:4px; }
+html[data-sim=wave] #observedY { margin-left:auto; font-weight:700; font-variant-numeric:tabular-nums; }
+html[data-sim=wave] #plot { height:clamp(340px,calc(100svh - 225px),650px); min-width:0; }
+html[data-sim=wave] .tiny, html[data-sim=wave] .foot { font-size:13px; line-height:1.55; }
+@media (max-width: 876px) {
+  html[data-sim=wave] .wrap { grid-template-columns:minmax(0,1fr); padding:8px; gap:8px; }
+  html[data-sim=wave] .wave-plot { grid-row:1; position:static; }
+  html[data-sim=wave] #plot { height:clamp(250px,36svh,370px); }
+  html[data-sim=wave] .wave-plot .foot, html[data-sim=wave] .wrap .card:first-child .head { display:none; }
+  html[data-sim=wave] .controls { gap:6px; }
+  html[data-sim=wave] .wrap .row { grid-template-columns:78px minmax(0,1fr) 69px; }
+  html[data-sim=wave] .row label,html[data-sim=wave] .wave-plot .head { font-size:13px; }
+}
+@media (max-height:610px) { html[data-sim=wave] .wave-plot { position:static; } }
+
+
+/* Show the observer's drawing while the user adjusts the two velocities. */
+@media (max-width: 1120px) {
+  html[data-sim="relative-velocity"] :is(.control-deck,.mode-grid,.mode-panel:not([hidden]),.view-stack) { display: contents; }
+  html[data-sim="relative-velocity"] .control-head { order: -4; padding: 6px; gap: 6px; }
+  html[data-sim="relative-velocity"] .view-card:nth-child(2) { order: -3; background: #081420; }
+  html[data-sim="relative-velocity"] .control-grid { order: -2; padding: 0; }
+  html[data-sim="relative-velocity"] [data-mode-control] { order: -1; }
+  html[data-sim="relative-velocity"] .readout-strip { order: -1; grid-template-columns: repeat(auto-fit,minmax(148px,1fr)); }
+  html[data-sim="relative-velocity"] .view-note { overflow-wrap:anywhere; }
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  html[data-sim="relative-velocity"] .control-head { grid-template-columns: minmax(0,1fr) auto; }
+  html[data-sim="relative-velocity"] .toggle-row { grid-column: 1 / -1; }
+  html[data-sim="relative-velocity"] .control-grid { grid-template-columns: 1fr 1fr; }
+  html[data-sim="relative-velocity"] .range-row { grid-template-columns:80px minmax(0,1fr) 56px; }
+}
+@media (max-width: 760px) {
+  html[data-sim="relative-velocity"] .app { gap: 8px; }
+  html[data-sim="relative-velocity"] .control-head h1 { font-size: 16px; }
+  html[data-sim="relative-velocity"] .control-head .formula { font-size: 12px; }
+  html[data-sim="relative-velocity"] .mode-head { flex-wrap: wrap; }
+  html[data-sim="relative-velocity"] .control-head button { min-height: 38px; }
+  html[data-sim="relative-velocity"] .control-group { padding: 8px; }
+  html[data-sim="relative-velocity"] .range-row { margin-top: 4px; }
+}
+
+/* A stale WebGL backing size must not shrink the controls on rotation. */
+html[data-sim="gas-molecule"] #renderer { overflow: clip; }
+html[data-sim="gas-molecule"] #renderer canvas { max-width: 100%; max-height: 100%; }
+@media (max-width:1050px) {
+  html[data-sim="gas-molecule"] #app .legend { top:8px; left:8px; right:auto; font-size:12px; pointer-events:none; }
+  html[data-sim="gas-molecule"] #zoomSlider { height:clamp(160px,29svh,240px); }
+  html[data-sim="gas-molecule"] #panel .row input[type=range] { flex:1 1 85px; margin:0; }
+  html[data-sim="gas-molecule"] #panel .row input[type=number] { width:68px; font-size:16px; min-height:36px; }
+  html[data-sim="gas-molecule"] #panel .row > span:first-child { font-size:13px; }
+  html[data-sim="gas-molecule"] #panel .pill { font-size:12px; }
+  html[data-sim="gas-molecule"] #hud { max-width:calc(100% - 102px); }
+  html[data-sim="gas-molecule"] #histWin { max-width:100%; }
+  html[data-sim="gas-molecule"] #spdHist { width:100%; height:auto; }
+  html[data-sim="gas-molecule"] #histStat { grid-template-columns: auto minmax(0,1fr); }
 }

@@ -126,19 +126,19 @@
     <aside class="panel">
       <div class="section-title">投げ手と構え</div>
       <div class="controls">
-        <div class="ctrl"><label>立ち位置 <b><span id="standingVal"></span> board</b></label><input id="standing" type="range" min="8" max="32" step="0.1"></div>
-        <div class="ctrl"><label>手元の左右ズレ <b><span id="handVal"></span> board</b></label><input id="handOffset" type="range" min="-7" max="7" step="0.1"></div>
-        <div class="ctrl"><label>身長 <b><span id="heightVal"></span> cm</b></label><input id="bodyHeight" type="range" min="145" max="180" step="1"></div>
-        <div class="ctrl"><label>腕の長さ <b><span id="armVal"></span> cm</b></label><input id="armLength" type="range" min="48" max="72" step="1"></div>
+        <div class="ctrl"><label>立ち位置 <b><span id="standingVal"></span> board</b></label><input id="standing" aria-label="立ち位置（板目）" type="range" min="8" max="32" step="0.1"></div>
+        <div class="ctrl"><label>手元の左右ズレ <b><span id="handVal"></span> board</b></label><input id="handOffset" aria-label="手元の左右のずれ（板目）" type="range" min="-7" max="7" step="0.1"></div>
+        <div class="ctrl"><label>身長 <b><span id="heightVal"></span> cm</b></label><input id="bodyHeight" aria-label="身長（cm）" type="range" min="145" max="180" step="1"></div>
+        <div class="ctrl"><label>腕の長さ <b><span id="armVal"></span> cm</b></label><input id="armLength" aria-label="腕の長さ（cm）" type="range" min="48" max="72" step="1"></div>
       </div>
 
       <div class="section-title">投球</div>
       <div class="controls">
-        <div class="ctrl"><label>投げ出し角度 <b><span id="angleVal"></span> deg</b></label><input id="angle" type="range" min="-8" max="8" step="0.1"></div>
-        <div class="ctrl"><label>球速 <b><span id="speedVal"></span> km/h</b></label><input id="speed" type="range" min="12" max="34" step="0.5"></div>
-        <div class="ctrl"><label>ボール重量 <b><span id="massVal"></span> kg</b></label><input id="mass" type="range" min="3.6" max="7.3" step="0.1"></div>
-        <div class="ctrl"><label>スピン量 <b><span id="spinVal"></span> rpm</b></label><input id="spin" type="range" min="-450" max="450" step="10"></div>
-        <div class="ctrl"><label>再生倍率 <b><span id="playbackVal"></span> x</b></label><input id="playback" type="range" min="0.25" max="4" step="0.25"></div>
+        <div class="ctrl"><label>投げ出し角度 <b><span id="angleVal"></span> deg</b></label><input id="angle" aria-label="投げ出し角度（度）" type="range" min="-8" max="8" step="0.1"></div>
+        <div class="ctrl"><label>球速 <b><span id="speedVal"></span> km/h</b></label><input id="speed" aria-label="球速（km/h）" type="range" min="12" max="34" step="0.5"></div>
+        <div class="ctrl"><label>ボール重量 <b><span id="massVal"></span> kg</b></label><input id="mass" aria-label="ボールの質量（kg）" type="range" min="3.6" max="7.3" step="0.1"></div>
+        <div class="ctrl"><label>スピン量 <b><span id="spinVal"></span> rpm</b></label><input id="spin" aria-label="スピン量（rpm）" type="range" min="-450" max="450" step="10"></div>
+        <div class="ctrl"><label>再生倍率 <b><span id="playbackVal"></span> x</b></label><input id="playback" aria-label="再生倍率" type="range" min="0.25" max="4" step="0.25"></div>
       </div>
 
       <div class="section-title">表示</div>

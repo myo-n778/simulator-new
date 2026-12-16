@@ -66,9 +66,9 @@
         <span>N（分子数）</span>
         <div class="ctrl">
           <button class="mini" data-stepper="nSlider" data-d="-1">−</button>
-          <input id="nSlider" type="range" min="10" max="400" step="1">
+          <input id="nSlider" aria-label="分子数 N" type="range" min="10" max="400" step="1">
           <button class="mini" data-stepper="nSlider" data-d="1">＋</button>
-          <input id="nInput" type="number" min="10" max="400" step="1">
+          <input id="nInput" aria-label="分子数 N" type="number" min="10" max="400" step="1">
           <span id="nVal" class="pill"></span>
         </div>
       </div>
@@ -77,9 +77,9 @@
         <span>T（K, 目標）</span>
         <div class="ctrl">
           <button class="mini" data-stepper="tSlider" data-d="-1">−</button>
-          <input id="tSlider" type="range" min="0" max="3000" step="10">
+          <input id="tSlider" aria-label="目標温度 T（K）" type="range" min="0" max="3000" step="10">
           <button class="mini" data-stepper="tSlider" data-d="1">＋</button>
-          <input id="tInput" type="number" min="0" max="3000" step="10">
+          <input id="tInput" aria-label="目標温度 T（K）" type="number" min="0" max="3000" step="10">
           <span id="tVal" class="pill"></span>
         </div>
       </div>
@@ -105,9 +105,9 @@
         <span>箱の一辺 L（μm）</span>
         <div class="ctrl">
           <button class="mini" data-stepper="lSlider" data-d="-1">−</button>
-          <input id="lSlider" type="range" min="0.5" max="3.0" step="0.1">
+          <input id="lSlider" aria-label="箱の一辺 L（μm）" type="range" min="0.5" max="3.0" step="0.1">
           <button class="mini" data-stepper="lSlider" data-d="1">＋</button>
-          <input id="lInput" type="number" min="0.5" max="3.0" step="0.1">
+          <input id="lInput" aria-label="箱の一辺 L（μm）" type="number" min="0.5" max="3.0" step="0.1">
           <span id="lVal" class="pill"></span>
         </div>
       </div>
@@ -116,9 +116,9 @@
         <span>分子半径 r（nm）</span>
         <div class="ctrl">
           <button class="mini" data-stepper="rSlider" data-d="-1">−</button>
-          <input id="rSlider" type="range" min="1" max="20" step="1">
+          <input id="rSlider" aria-label="分子半径 r（nm）" type="range" min="1" max="20" step="1">
           <button class="mini" data-stepper="rSlider" data-d="1">＋</button>
-          <input id="rInput" type="number" min="1" max="20" step="1">
+          <input id="rInput" aria-label="分子半径 r（nm）" type="number" min="1" max="20" step="1">
           <span id="rVal" class="pill"></span>
         </div>
       </div>
@@ -127,9 +127,9 @@
         <span>分子質量 m（amu）</span>
         <div class="ctrl">
           <button class="mini" data-stepper="mSlider" data-d="-1">−</button>
-          <input id="mSlider" type="range" min="2" max="131" step="1">
+          <input id="mSlider" aria-label="分子質量 m（amu）" type="range" min="2" max="131" step="1">
           <button class="mini" data-stepper="mSlider" data-d="1">＋</button>
-          <input id="mInput" type="number" min="2" max="131" step="1">
+          <input id="mInput" aria-label="分子質量 m（amu）" type="number" min="2" max="131" step="1">
           <span id="mVal" class="pill"></span>
         </div>
       </div>
@@ -138,9 +138,9 @@
         <span>速度倍率</span>
         <div class="ctrl">
           <button class="mini" data-stepper="speedSlider" data-d="-1">−</button>
-          <input id="speedSlider" type="range" min="0.1" max="5" step="0.1">
+          <input id="speedSlider" aria-label="速度倍率" type="range" min="0.1" max="5" step="0.1">
           <button class="mini" data-stepper="speedSlider" data-d="1">＋</button>
-          <input id="speedInput" type="number" min="0.1" max="5" step="0.1">
+          <input id="speedInput" aria-label="速度倍率" type="number" min="0.1" max="5" step="0.1">
           <span id="speedVal" class="pill"></span>
         </div>
       </div>
@@ -165,7 +165,7 @@
         <span>P目標（Pa）</span>
         <div class="ctrl">
           <button class="mini" id="pMinus">−</button>
-          <input id="pInput" type="number" step="0.1" min="0" value="0">
+          <input id="pInput" aria-label="目標圧力 P（Pa）" type="number" step="0.1" min="0" value="0">
           <button class="mini" id="pPlus">＋</button>
           <button class="btn" id="applyPBtn">P→T反映</button>
         </div>
@@ -205,7 +205,7 @@
 
     <div id="zoomHud">
       <div id="zoomLabel">視点ズーム <span id="zoomVal">1.00×</span></div>
-      <input id="zoomSlider" class="v" type="range" min="0.05" max="3.0" step="0.01" value="1.00">
+      <input id="zoomSlider" aria-label="視点のズーム" class="v" type="range" min="0.05" max="3.0" step="0.01" value="1.00">
     </div>
 
     <div class="legend">速度色分布：青（遅）→ 赤（速）</div>
@@ -283,6 +283,8 @@ const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0b0e12);
 const camera=new THREE.PerspectiveCamera(50,container.clientWidth/container.clientHeight,1e-4,1e9); scene.add(camera);
 const controls=new THREE.OrbitControls(camera,renderer.domElement);
+// Capture only the requested WebGL frame, with no persistent back buffer.
+renderer.domElement.addEventListener("physics-before-copy",()=>renderer.render(scene,camera));
 scene.add(new THREE.HemisphereLight(0xeaf2ff,0x0a0d12,0.8)); const dir=new THREE.DirectionalLight(0xffffff,0.4); dir.position.set(1,1,1); scene.add(dir);
 
 // ===== 状態 =====

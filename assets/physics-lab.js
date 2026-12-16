@@ -592,17 +592,26 @@
       },
       draw(ctx, w, h, s, t, r) {
         clearStage(ctx, w, h, "#fbfdff");
-        label(ctx, r.reaction.name, w / 2, 48, "#17202a", 18, "center");
-        const y = h * .48;
-        r.reaction.left.forEach((name, index) => drawNucleus(ctx, w * .18 + index * 90, y, name, "#2f6fbd"));
-        arrow(ctx, w * .39, y, w * .58, y, "#7c3aed", 5);
-        r.reaction.right.forEach((name, index) => drawNucleus(ctx, w * .68 + index * 78, y + (index % 2 ? 52 : -18), name, "#dc4c45"));
-        const rays = 14;
-        for (let i = 0; i < rays; i++) {
-          const a = i / rays * TAU + t * .2;
-          arrow(ctx, w * .49, y, w * .49 + Math.cos(a) * 80, y + Math.sin(a) * 80, "rgba(245,158,11,.55)", 1);
-        }
-        label(ctx, `放出エネルギー ${fmt(r.reaction.q)} MeV`, w / 2, h - 48, "#b45309", 16, "center");
+        label(ctx, r.reaction.name, w/2, 27, "#17202a", w<420?15:18, "center");
+        const y=h*.41, spread=Math.min(w*.21,130), gap=Math.min(h*.115,53);
+        const group=(names,x,color)=>{
+          names.forEach((name,i)=>{
+            const row=names.length===1 ? 0 : names.length===2 ? 2*i-1 : i===2 ? 0 : 2*i-1;
+            const dx=names.length===3 && i===2 ? -.08*w : 0;
+            drawNucleus(ctx,x+dx,y+row*gap,name,color,w<470||h<365 ? 20 : 26);
+          });
+        };
+        group(r.reaction.left,w*.2,"#2f6fbd");
+        group(r.reaction.right,w*.81,"#bd3535");
+        arrow(ctx,w*.5-spread*.55,y,w*.5+spread*.55,y,"#7c3aed",4);
+        label(ctx,"1回分",w*.5,y-23,"#5933a5",14,"center");
+        label(ctx,fmt(r.reaction.q)+" MeV",w*.5,y+24,"#a24805",14,"center");
+        const left=w*.1, width=w*.8;
+        label(ctx,s.events+"回の合計　"+fmt(r.total)+" MeV",w*.5,h-64,"#96420b",15,"center");
+        ctx.fillStyle="#e3e9f1"; ctx.fillRect(left,h-48,width,12);
+        ctx.fillStyle="#c9610b"; ctx.fillRect(left,h-48,width*s.events/100,12);
+        label(ctx,"0",left,h-18,"#475467",12);
+        label(ctx,fmt(r.reaction.q*100)+" MeV（100回）",left+width,h-18,"#475467",12,"right");
       }
     };
   }
@@ -622,6 +631,9 @@
         range("waterT", "冷水の初期温度", 0, 30, 1, 10, " ℃"),
         range("iceT", "氷の初期温度", -20, 0, 1, -10, " ℃")
       ],
+      available(s,key) {
+        return key==="iceT" ? s.mode==="ice" : key!=="waterT" || s.mode==="mix";
+      },
       calc(s) {
         const cw = 4.18, ci = 2.1, latent = 334;
         let finalT = 0, melted = 0, frozenWater = 0, stateText = "液体の水", qTransfer = 0;
@@ -746,23 +758,37 @@
       },
       draw(ctx, w, h, s, t, r) {
         clearStage(ctx, w, h);
-        const left = 65, right = w - 65, cy = h / 2;
-        ctx.strokeStyle = "#98a2b3"; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(left, cy); ctx.lineTo(right, cy); ctx.stroke();
-        const pts = [];
-        for (let i = 0; i <= 260; i++) {
-          const x = i / 260;
-          const y = Math.sin(s.mode * Math.PI * x) * Math.cos(TAU * r.frequency * t * .08) * h * .27;
-          pts.push([left + x * (right - left), cy - y]);
+        // The endpoints share a 0–3 m scale, including both comparison views.
+        const px = (w - 64) / 3, left = 32, right = left + s.length * px;
+        const cy = h * .47, amplitude = h * .215, narrow = w < 475;
+        const phase = Math.cos(TAU * r.frequency * t * .08);
+        label(ctx, "L = " + fmt(s.length) + " m　　n = " + s.mode, w/2, 24, "#174b85", 17, "center");
+        label(ctx, "λ = " + fmt(r.wavelength) + " m　　f = " + fmt(r.frequency) + " Hz", w/2, 48, "#345574", 14, "center");
+        plot(ctx, [[left,cy],[right,cy]], "#94a3b8", 1.5);
+        const curve = (scale) => Array.from({length:261}, (_,i) => {
+          const u = i / 260;
+          return [left + u*(right-left), cy - amplitude * Math.sin(s.mode*Math.PI*u) * scale];
+        });
+        ctx.save(); ctx.setLineDash([5,5]);
+        for (const side of [1,-1]) plot(ctx,curve(side),"#93b5da",1.5);
+        ctx.restore();
+        plot(ctx,curve(phase),"#155aa8",3);
+        for (const x of [left,right]) {
+          ctx.fillStyle="#344054"; ctx.fillRect(x === left ? x-8 : x,cy-29,8,58);
         }
-        plot(ctx, pts, "#2364aa", 4);
-        for (let n = 0; n <= s.mode; n++) {
-          const x = left + n / s.mode * (right - left);
-          dot(ctx, x, cy, 6, "#dc4c45");
-          label(ctx, "節", x, cy + 24, "#c2413b", 11, "center");
+        for (let n=0;n<=s.mode;n++) {
+          const x=left+n/s.mode*(right-left);
+          dot(ctx,x,cy,Math.min(5,(right-left)/s.mode*.27),"#ce392c");
         }
-        ctx.fillStyle = "#344054"; ctx.fillRect(left - 10, cy - 42, 10, 84); ctx.fillRect(right, cy - 42, 10, 84);
-        label(ctx, `n = ${s.mode}`, w / 2, 48, "#17202a", 18, "center");
+        const base = h-55;
+        plot(ctx, [[left,base],[left+3*px,base]],"#64748b",1);
+        plot(ctx, [[left,base-8],[right,base-8]],"#2364aa",4);
+        for (let i=0;i<=6;i++) {
+          const x=left+px*i/2;
+          plot(ctx,[[x,base],[x,base+7]],"#64748b",1.5);
+          if (!narrow || i%2===0) label(ctx,String(i/2),x,base+18,"#344054",13,"center");
+        }
+        label(ctx,"距離 (m)　　赤い点は節　　破線は最大変位",w/2,h-13,"#344054",narrow?12:14,"center");
       }
     };
   }
@@ -1003,18 +1029,22 @@
         clearStage(ctx, w, h, "#fbfdff");
         const ground = h * .62;
         ctx.strokeStyle = "#667085"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(30, ground); ctx.lineTo(w - 30, ground); ctx.stroke();
-        const x = w * .38 + clamp(r.position, -30, 30) / 30 * w * .24;
+        const x = w * .5 + clamp(r.position, -30, 30) / 30 * Math.max(0,w*.5-92);
         ctx.fillStyle = "#2364aa"; ctx.fillRect(x - 65, ground - 70, 130, 52);
         dot(ctx, x - 42, ground - 10, 14, "#344054"); dot(ctx, x + 42, ground - 10, 14, "#344054");
-        const forceScale = Math.min(120, Math.abs(s.force) * 3);
+        const forceScale = Math.min(120,x-24,w-x-24,Math.abs(s.force)*3);
         arrow(ctx, x, ground - 85, x + Math.sign(s.force || 1) * forceScale, ground - 85, "#dc4c45", 4);
-        const frictionScale = Math.min(100, Math.abs(r.friction) * 3);
+        const frictionScale = Math.min(100,x-20,w-x-20,Math.abs(r.friction)*3);
         if (frictionScale > 0) arrow(ctx, x, ground - 35, x + Math.sign(r.friction) * frictionScale, ground - 35, "#b45309", 3);
         arrow(ctx, x, ground - 70, x, ground - 150, "#087f5b", 3);
         arrow(ctx, x, ground - 20, x, ground + 60, "#7c3aed", 3);
         label(ctx, "F", x + Math.sign(s.force || 1) * (forceScale + 15), ground - 85, "#dc4c45", 14, "center");
         label(ctx, "N", x + 14, ground - 150, "#087f5b", 14); label(ctx, "mg", x + 14, ground + 58, "#7c3aed", 14);
-        label(ctx, `a = ${fmt(r.acceleration)} m/s²`, w / 2, 45, "#17202a", 17, "center");
+        label(ctx, `a = ${fmt(r.acceleration)} m/s²`, w / 2, 24, "#17202a", 16, "center");
+        const vLen=w*.36*Math.tanh(r.velocity/12);
+        arrow(ctx,w*.5,h-41,w*.5+vLen,h-41,"#007797",4);
+        dot(ctx,w*.5,h-41,4,"#007797");
+        label(ctx,"速度  "+fmt(r.velocity)+" m/s",w/2,h-17,"#095d77",14,"center");
       }
     };
   }
@@ -1064,7 +1094,11 @@
           ctx.fillStyle = color; ctx.fillRect(barX + i * slot, base - bh, slot*.65, bh);
           label(ctx, name, barX + i * slot+slot*.33, base + 20, "#344054", 12, "center");
         });
-        label(ctx, "エネルギーの移り変わり", w*.82, 65, "#17202a", 15, "center");
+        label(ctx,w<510?"現在":"現在のエネルギー", w*.82, h*.15, "#17202a", 15, "center");
+        label(ctx,"最下点で熱になる割合  "+s.loss+"%",w*.06,h*.82,"#9f362c",w<440?12:14);
+        ctx.fillStyle="#e2e8f0";ctx.fillRect(w*.06,h*.86,w*.53,10);
+        ctx.fillStyle="#c23f36";ctx.fillRect(w*.06,h*.86,w*.53*s.loss/100,10);
+        label(ctx,"熱 "+fmt(r.lost)+" J",w*.06,h*.94,"#9f362c",13);
       }
     };
   }
@@ -1077,7 +1111,7 @@
       subtitle: "慣性モーメント、トルク、角加速度",
       lead: "同じ質量と大きさでも、質量分布によって回転しにくさが変わることを比較します。",
       formula: "τ = Iα\nI = kMR²\nω = ω₀ + αt",
-      focus: "慣性モーメントは回転運動における質量の役割をします。",
+      focus: "紫の矢印はトルク、棒は角加速度の向きと大きさです。棒の長さは大きな値ほど縮めて表示します。",
       controls: [
         select("shape", "剛体", "disk", [["disk", "一様円板"], ["ring", "薄い輪"], ["sphere", "一様球"], ["rod", "棒（中心軸）"]]),
         range("mass", "質量 M", 0.5, 10, 0.5, 3, " kg"),
@@ -1099,8 +1133,10 @@
       },
       draw(ctx, w, h, s, t, r) {
         clearStage(ctx, w, h, "#fbfdff");
-        const cx=w*.46,cy=h/2,radius=Math.min(w,h)*(.07+.12*s.radius);
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(r.angle);
+        const cx=w/2, cy=h*.48, radius=Math.min(w,h)*(.045+.106*s.radius);
+        // A fixed signed scale in the footer shows the response before playback.
+        label(ctx, r.shapeName + "　M = " + fmt(s.mass) + " kg", cx, 22, "#344054", 16, "center");
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(-r.angle);
         if (s.shape === "rod") {
           ctx.fillStyle = "#2364aa"; ctx.fillRect(-radius, -18, radius * 2, 36);
         } else {
@@ -1115,9 +1151,23 @@
         ctx.strokeStyle = "#dc4c45"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(radius * .85, 0); ctx.stroke();
         ctx.restore();
         dot(ctx, cx, cy, 8, "#17202a");
-        ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, radius + 35, -1.1, 1.3, s.torque < 0); ctx.stroke();
-        label(ctx, `τ = ${fmt(s.torque)} N·m`, w * .78, cy - 30, "#7c3aed", 17, "center");
-        label(ctx, r.shapeName, cx, h - 42, "#344054", 15, "center");
+        const dir = Math.sign(s.torque);
+        if (dir) {
+          const length = radius+20, end = -Math.PI/2 - dir * (0.4 + Math.abs(s.torque)*.105);
+          ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(cx,cy,length,-Math.PI/2,end,dir>0); ctx.stroke();
+          const x=cx+length*Math.cos(end), y=cy+length*Math.sin(end);
+          arrow(ctx,x-dir*12*Math.sin(end),y+dir*12*Math.cos(end),x,y,"#7c3aed",3);
+        }
+        // Preserve direction and sensitivity over the full range of angular accelerations.
+        const meter = Math.sign(r.alpha)*Math.log1p(Math.abs(r.alpha))/Math.log1p(12000);
+        const lineY = h - 35;
+        plot(ctx,[[w*.12,lineY],[w*.88,lineY]],"#cbd5e1",7);
+        plot(ctx,[[cx,lineY],[cx+w*.38*meter,lineY]],"#7c3aed",7);
+        plot(ctx,[[cx,lineY-7],[cx,lineY+7]],"#334155",2);
+        label(ctx,"α = " + fmt(r.alpha) + " rad/s²",cx,h-13,"#5921a4",15,"center");
+        label(ctx,"−",w*.07,lineY,"#344054",15,"center");
+        label(ctx,"＋",w*.93,lineY,"#344054",15,"center");
       }
     };
   }
@@ -1160,19 +1210,33 @@
       draw(ctx, w, h, s, t, r) {
         clearStage(ctx, w, h);
         const cy=h*.5, collisionX=w*.5, radius=Math.min(25,w*.042);
-        const scale=Math.min((w*.43-radius)/12,(h*.36-radius)/10);
+        // Allow for the longest outgoing vector at e=1. The approach stays
+        // in exactly the same place as the restitution coefficient changes.
+        const exchange=2*(s.v1+s.v2)*r.nx/(s.m1+s.m2);
+        const vx=Math.max(9,s.v1,s.v2,Math.abs(s.v1-exchange*s.m2*r.nx),Math.abs(exchange*s.m1*r.nx-s.v2));
+        const vy=Math.max(7,exchange*Math.max(s.m1,s.m2)*Math.abs(r.ny));
+        const scale=Math.min((w*.45-radius)/(1.5*vx),(h*.32-radius)/(1.5*vy));
         const dt=(r.phase-.5)*2;
         const vaX=dt<0?s.v1:r.a.x, vbX=dt<0?-s.v2:r.b.x;
         const ax=collisionX-radius*r.nx+vaX*dt*scale, bx=collisionX+radius*r.nx+vbX*dt*scale;
         const ay=cy-radius*r.ny+(dt<0?0:r.a.y*dt*scale), by=cy+radius*r.ny+(dt<0?0:r.b.y*dt*scale);
         dot(ctx, ax, ay, radius, "#2f6fbd"); dot(ctx, bx, by, radius, "#dc4c45");
-        label(ctx, `m₁=${fmt(s.m1)} kg`, ax, ay + 45, "#344054", 12, "center");
-        label(ctx, `m₂=${fmt(s.m2)} kg`, bx, by + 45, "#344054", 12, "center");
+        label(ctx, `● m₁=${fmt(s.m1)} kg`, w*.25, 49, "#235495", 13, "center");
+        label(ctx, `● m₂=${fmt(s.m2)} kg`, w*.75, 49, "#a13336", 13, "center");
         const va = r.phase < .5 ? {x:s.v1,y:0} : r.a, vb = r.phase < .5 ? {x:-s.v2,y:0} : r.b;
-        arrow(ctx, ax, ay, ax + va.x * 16, ay + va.y * 16, "#087f5b", 3);
-        arrow(ctx, bx, by, bx + vb.x * 16, by + vb.y * 16, "#7c3aed", 3);
+        arrow(ctx, ax, ay, ax + va.x * scale*.5, ay + va.y * scale*.5, "#087f5b", 3);
+        arrow(ctx, bx, by, bx + vb.x * scale*.5, by + vb.y * scale*.5, "#7c3aed", 3);
         ctx.setLineDash([6, 5]); ctx.strokeStyle = "#98a2b3"; ctx.beginPath(); ctx.moveTo(collisionX - r.nx * 80, cy - r.ny * 80); ctx.lineTo(collisionX + r.nx * 80, cy + r.ny * 80); ctx.stroke(); ctx.setLineDash([]);
-        label(ctx, r.phase < .5 ? "衝突前" : "衝突後", w / 2, 45, "#17202a", 18, "center");
+        label(ctx, r.phase < .5 ? "衝突前" : "衝突後", w/2, 25, "#17202a", 17, "center");
+        if (dt<0) {
+          ctx.setLineDash([5,4]);
+          for (const [sign,velocity,color] of [[-1,r.a,"#2364aa"],[1,r.b,"#bd3535"]]) {
+            const x=collisionX+sign*radius*r.nx, y=cy+sign*radius*r.ny;
+            arrow(ctx,x,y,x+velocity.x*scale,y+velocity.y*scale,color,2);
+          }
+          ctx.setLineDash([]);
+          label(ctx,"破線は衝突後の進路予測　e = "+fmt(s.restitution),w/2,h-20,"#334761",13,"center");
+        }
       }
     };
   }
@@ -1209,8 +1273,8 @@
     label(ctx,(series?"直列　":"並列　")+fmt(s.voltage)+" V",w/2,bottom+28,"#344054",13,"center");
   }
 
-  function drawNucleus(ctx, x, y, name, color) {
-    dot(ctx, x, y, name.length > 3 ? 31 : 25, color);
+  function drawNucleus(ctx, x, y, name, color, radius) {
+    dot(ctx, x, y, radius, color);
     label(ctx, name, x, y, "#ffffff", 13, "center");
   }
 
@@ -1293,10 +1357,10 @@
     const inputs = new Map();
     scenario.controls.forEach(control => {
       state[control.key] = control.type === "range" ? Number(control.value) : control.value;
-      const field = document.createElement("label");
+      const field = document.createElement("div");
       field.className = "lab-field";
       const head = document.createElement("span"); head.className = "lab-field-head";
-      const caption = document.createElement("span"); caption.textContent = control.label;
+      const caption = document.createElement("label"); caption.textContent = control.label;
       const output = document.createElement("output");
       head.append(caption, output); field.append(head);
       let input;
@@ -1310,21 +1374,24 @@
         input = document.createElement("input"); input.type = "range";
         input.min = String(control.min); input.max = String(control.max); input.step = String(control.step); input.value = String(control.value);
       }
-      field.append(input); controlsRoot.append(field); inputs.set(control.key, { input, output, control });
+      window.PhysicsSimShell.bindControl(field, input, caption, output, control);
+      controlsRoot.append(field); inputs.set(control.key, { input, output, control });
       const updateControl = () => {
         state[control.key] = control.type === "range" ? Number(input.value) : input.value;
         output.value = control.type === "range" ? `${fmt(Number(input.value), 2)}${control.unit}` : input.options[input.selectedIndex].textContent;
       };
+      inputs.get(control.key).updateControl = updateControl;
       const handleControl = () => {
         updateControl();
-        if (!timeRelevant) status.textContent = "条件を更新しました。図と結果を見比べてください。";
+        status.textContent = !timeRelevant ? "条件を変更しました。図と結果を見比べてください。"
+          : running ? "再生中　変更した条件を反映しました。"
+          : "条件を変更しました。再生またはコマ送りで動きを確認できます。";
         render();
       };
       input.addEventListener("input", handleControl); input.addEventListener("change", handleControl); updateControl();
     });
 
-    const compareConditions = ["doppler-effect", "nuclear-reaction"].includes(window.PHYSICS_LAB_ID)
-      ? null : window.PhysicsSimShell.conditionComparison?.(root, scenario, state, render);
+    const compareConditions = window.PhysicsSimShell.conditionComparison(root, scenario, state, render);
     const canvas = root.querySelector("canvas");
     canvas.setAttribute("aria-label", `${scenario.title}の可視化キャンバス`);
     const ctx = canvas.getContext("2d");
@@ -1337,7 +1404,7 @@
       scenario.controls.forEach(control => {
         const item = inputs.get(control.key);
         item.input.value = String(control.value);
-        item.input.dispatchEvent(new Event("input"));
+        item.updateControl();
       });
       running = false; physicsTime = 0;
       render();
@@ -1372,13 +1439,8 @@
       const result = scenario.calc(state, displayTime);
       const size = fitCanvas();
       scenario.draw(ctx, size.width, size.height, state, displayTime, result);
-      compareConditions?.(result,displayTime,size.width,size.height,scenario.draw);
-      readouts.replaceChildren(...result.metrics.map(item => {
-        const box = document.createElement("div"); box.className = "lab-readout";
-        const name = document.createElement("span"); name.textContent = item.label;
-        const value = document.createElement("strong"); value.textContent = item.value;
-        box.append(name, value); return box;
-      }));
+      window.PhysicsSimShell.updateReadouts(readouts, result.metrics);
+      compareConditions(result,displayTime,size.width,size.height,scenario.draw);
     }
 
     function animate(now) {

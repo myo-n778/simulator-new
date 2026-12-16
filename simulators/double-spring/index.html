@@ -92,29 +92,29 @@
         <div class="title">パラメータ</div>
         <div class="controls">
           <label class="check"><input id="coulombOn" type="checkbox" checked> クーロン摩擦（乾性）を有効化</label>
-          <div class="row"><label>質量 m [kg] = <span id="mDisp">1.00</span></label><input id="mVal" type="number" step="0.10" value="1.0"></div>
-          <input id="m" type="range" min="0.1" max="10" step="0.01" value="1.0">
+          <div class="row"><label>質量 m [kg] = <span id="mDisp">1.00</span></label><input id="mVal" aria-label="質量 m（kg）" type="number" step="0.10" value="1.0"></div>
+          <input id="m" aria-label="質量 m（kg）" type="range" min="0.1" max="10" step="0.01" value="1.0">
 
-          <div class="row"><label>左ばね定数 kL [N/m] = <span id="kLDisp">40.0</span></label><input id="kLVal" type="number" step="1" value="40"></div>
-          <input id="kL" type="range" min="1" max="300" step="0.1" value="40">
+          <div class="row"><label>左ばね定数 kL [N/m] = <span id="kLDisp">40.0</span></label><input id="kLVal" aria-label="左のばね定数（N/m）" type="number" step="1" value="40"></div>
+          <input id="kL" aria-label="左のばね定数（N/m）" type="range" min="1" max="300" step="0.1" value="40">
 
-          <div class="row"><label>右ばね定数 kR [N/m] = <span id="kRDisp">60.0</span></label><input id="kRVal" type="number" step="1" value="60"></div>
-          <input id="kR" type="range" min="1" max="300" step="0.1" value="60">
+          <div class="row"><label>右ばね定数 kR [N/m] = <span id="kRDisp">60.0</span></label><input id="kRVal" aria-label="右のばね定数（N/m）" type="number" step="1" value="60"></div>
+          <input id="kR" aria-label="右のばね定数（N/m）" type="range" min="1" max="300" step="0.1" value="60">
 
-          <div class="row"><label>摩擦係数 μ = <span id="muDisp">0.000</span></label><input id="muVal" type="number" step="0.10" value="0"></div>
-          <input id="mu" type="range" min="0" max="1" step="0.01" value="0">
+          <div class="row"><label>摩擦係数 μ = <span id="muDisp">0.000</span></label><input id="muVal" aria-label="摩擦係数 μ" type="number" step="0.10" value="0"></div>
+          <input id="mu" aria-label="摩擦係数 μ" type="range" min="0" max="1" step="0.01" value="0">
 
-          <div class="row"><label>初期変位 x0 [m] = <span id="x0Disp">0.300</span></label><input id="x0Val" type="number" step="0.01" value="0.30"></div>
-          <input id="x0" type="range" min="-1.0" max="1.0" step="0.001" value="0.30">
+          <div class="row"><label>初期変位 x0 [m] = <span id="x0Disp">0.300</span></label><input id="x0Val" aria-label="初期変位 x₀（m）" type="number" step="0.01" value="0.30"></div>
+          <input id="x0" aria-label="初期変位 x₀（m）" type="range" min="-1.0" max="1.0" step="0.001" value="0.30">
 
-          <div class="row"><label>初期速度 v0 [m/s] = <span id="v0Disp">0.000</span></label><input id="v0Val" type="number" step="0.001" value="0"></div>
-          <input id="v0" type="range" min="-3" max="3" step="0.001" value="0">
+          <div class="row"><label>初期速度 v0 [m/s] = <span id="v0Disp">0.000</span></label><input id="v0Val" aria-label="初期速度 v₀（m/s）" type="number" step="0.001" value="0"></div>
+          <input id="v0" aria-label="初期速度 v₀（m/s）" type="range" min="-3" max="3" step="0.001" value="0">
 
-          <div class="row"><label>拡大率 [px/m] = <span id="pxDisp">180</span></label><input id="pxVal" type="number" step="1" value="180"></div>
-          <input id="px" type="range" min="60" max="500" step="1" value="180">
+          <div class="row"><label>拡大率 [px/m] = <span id="pxDisp">180</span></label><input id="pxVal" aria-label="拡大率（px/m）" type="number" step="1" value="180"></div>
+          <input id="px" aria-label="拡大率（px/m）" type="range" min="60" max="500" step="1" value="180">
 
-          <div class="row"><label>グラフ時間幅 [s] = <span id="winDisp">12</span></label><input id="winVal" type="number" step="1" value="12"></div>
-          <input id="win" type="range" min="4" max="30" step="1" value="12">
+          <div class="row"><label>グラフ時間幅 [s] = <span id="winDisp">12</span></label><input id="winVal" aria-label="グラフの時間幅（s）" type="number" step="1" value="12"></div>
+          <input id="win" aria-label="グラフの時間幅（s）" type="range" min="4" max="30" step="1" value="12">
 
           <label class="check"><input id="eqOn" type="checkbox" checked> 原点（x=0）ガイド線を表示</label>
         </div>

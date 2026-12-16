@@ -1,3 +1,19 @@
 @media (max-width: 480px) {
   .interference-app { margin-top: 8px; padding-top: 0; }
 }
+
+/* Keep the optical diagram directly above its controls, followed by the explanation. */
+@media (max-width: 820px) {
+  :is([data-young-experiment],[data-interference-kind]) .interference-layout { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  :is([data-young-experiment],[data-interference-kind]) .interference-stage { display: contents; }
+  :is([data-young-experiment],[data-interference-kind]) .interference-stage-head { grid-row: 1; padding: 8px; }
+  :is([data-young-experiment],[data-interference-kind]) .interference-canvas-wrap { grid-row: 2; padding: 0; }
+  :is([data-young-experiment],[data-interference-kind]) .interference-canvas { height: clamp(320px,41svh,465px); touch-action: pan-y pinch-zoom; }
+  :is([data-young-experiment],[data-interference-kind]) .interference-panel { grid-row: 3; padding: 12px; }
+  :is([data-young-experiment],[data-interference-kind]) .interference-field label { font-size: 14px; }
+  :is([data-young-experiment],[data-interference-kind]) .interference-info { grid-row: 4; padding: 0; }
+}
+@media (max-width:820px) and (min-height:720px) {
+  :is([data-young-experiment],[data-interference-kind]) .interference-canvas-wrap { position: sticky; top: 62px; z-index: 2; }
+  :is([data-young-experiment],[data-interference-kind]) :is(input,button,summary) { scroll-margin-top: calc(41svh + 94px); }
+}

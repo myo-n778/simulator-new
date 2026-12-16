@@ -508,6 +508,22 @@
     ],
     mount,
     change: sync,
+    compareTitle(s) {
+      const type = s.radiation === "all" ? "" : kinds[s.radiation].name + "　";
+      return type + thicknessLabel(s);
+    },
+    compareReading(s, focus) {
+      const rows = metrics(s);
+      return rows.find(item => item.label === focus)
+        || rows.find(item => item.label === "透過率")
+        || rows.find(item => item.label === "β線の透過率");
+    },
+    compareFocus(s, before, after) {
+      if (s.radiation !== "all") return kinds[s.radiation].name + "の透過率";
+      const diff = after.filter(item => item.label.includes("透過率")
+        && before.some(old => old.label === item.label && old.value !== item.value));
+      return diff.find(item => item.label.includes("β"))?.label || diff[0]?.label || "β線の透過率";
+    },
     calc(s, t) {
       return {
         metrics: metrics(s),
