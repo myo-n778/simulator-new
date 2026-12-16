@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../../assets/common-sim.css">
   <link rel="stylesheet" href="lab.css">
   <script defer src="model.js"></script>
+  <script defer src="routing.js"></script>
   <script defer src="draw.js"></script>
   <script defer src="reading.js"></script>
   <script defer src="app.js"></script>
@@ -42,12 +43,21 @@
   </header>
   <div class="workspace">
     <section id="lab" aria-label="配線台">
-      <div id="cableTip">
-        <svg viewBox="0 0 32 26" aria-hidden="true"><path d="M5 18V9a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v9" stroke="currentColor" fill="none" stroke-width="3"/><circle cx="5" cy="19" r="4"/><circle cx="27" cy="19" r="4"/></svg>
-        <div><span><b>計器を押して</b>配線台に置きます。</span><span><b>導線は押すと</b>外れます。</span></div>
+      <div class="leadBanner">
+        <div id="cableTip">
+          <svg viewBox="0 0 32 26" aria-hidden="true"><path d="M5 18V9a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v9" stroke="currentColor" fill="none" stroke-width="3"/><circle cx="5" cy="19" r="4"/><circle cx="27" cy="19" r="4"/></svg>
+          <div><span><b>計器を押して</b>配線台に置きます。</span><span id="wireHelp"><b>導線は押すと</b>外れます。</span></div>
+        </div>
+        <div id="tracePanel" hidden>
+          <div id="traceLabel" role="status" aria-atomic="true"><span id="fromPin"></span><i aria-hidden="true"></i><span id="toPin"></span></div>
+          <span id="traceHelp">導線をドラッグして移動。押すと両端を確認できます。</span>
+          <span id="bendHelp" hidden>黄色い点を押すと解除</span>
+          <button id="autoWire" hidden>自動に戻す</button>
+        </div>
       </div>
       <div class="toolbar row">
         <div id="state"><i></i> <span id="stateText">配線中</span></div>
+        <button id="wireMode" aria-pressed="false" title="導線を外さずに、経路と接続先を確認"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v-4a3 3 0 0 1 3-3h2m6 0h2a3 3 0 0 1 3 3v4"/><circle cx="12" cy="9" r="3"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/></svg><span>導線を調整</span></button>
         <button id="undo" title="元に戻す" aria-label="元に戻す"><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v2"/></svg><span>戻す</span></button>
         <button id="redo" title="やり直す" aria-label="やり直す"><svg viewBox="0 0 24 24"><path d="m15 4 6 6-6 6M20 10H10a7 7 0 0 0-7 7v2"/></svg></button>
         <button id="reset" title="最初の配線に戻す"><svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 10a8 8 0 1 1 1 7"/></svg><span>最初から</span></button>
@@ -56,7 +66,7 @@
         <button id="full" aria-pressed="false" title="全画面" aria-label="全画面"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
       </div>
       <div class="stage">
-        <div id="viewport" tabindex="0" aria-label="配線台。丸い端子を2つ選ぶと導線がつながります。">
+        <div id="viewport" tabindex="0" aria-label="配線台。端子を2つ選ぶとつながります。導線の途中をドラッグすると線の通り道が変わります。">
           <svg id="board" viewBox="0 0 900 504" role="group" aria-label="部品と導線"></svg>
         </div>
         <div id="empty" hidden>部品箱から電池や豆電球を置こう</div>
@@ -149,14 +159,16 @@
     <li>「配線から」は導線がない状態で始まります。「配線済み」では電池と豆電球がつながっています。「自由制作」では、部品の配置から始められます。</li>
     <li>金色の印が付いた豆電球が測定の対象です。計器を押すと配線台に置けます。電池、豆電球、計器は本体をドラッグして動かせます。つないだ導線も一緒に動きます。</li>
     <li>「計器の大きさ」は小・中・大の3段階です。計器の本体を押すとその文字盤を拡大できます。「配置を整える」で配線を残したまま部品を並べ直せます。移動や大きさの変更は「戻す」で取り消せます。</li>
-    <li><b>導線を外す</b>ときは線を押します。間違えたときは「戻す」で元に戻せます。</li>
+    <li><b>導線の途中をドラッグ</b>すると、つないだまま通り道を変えられます。別の場所を引くと曲がり角が増えます。黄色い点は動かせます。点を押すとその曲がり角を消せます。</li>
+    <li><b>「導線を調整」</b>を選ぶと、線を押しても外れません。線を選ぶと両端が光ります。「配線一覧」の「たどる」からも選べます。「自動に戻す」で選んだ線だけを引き直せます。</li>
+    <li><b>導線を外す</b>ときは調整を終了して線を押します。間違えたときは「戻す」で元に戻せます。交差点では線がもう一方をまたぎます。つながるのは端子と分岐点だけです。</li>
     <li><b>丸い端子を2つ</b>順に押すか、端子から端子までドラッグしてつなぎます。1つの端子に複数の導線をつなげられます。交差しただけの線はつながりません。</li>
     <li>計器の赤い＋端子と、黒い−端子3つのうち1つを使います。黒い端子の表示が最大目盛です。つないだ−端子から別の−端子へドラッグすると差し替えられます。2つを順に押しても同じです。</li>
     <li>「測定値を表示」のチェックを外すと、数値と正しい段の強調が消えます。通電してから「目盛りを拡大」で、この回路の針を読む練習ができます。</li>
     <li>「目盛り練習」では、配線を変えずに練習用の問題を解けます。段を選び、針の示す値を単位に合わせて入力しましょう。</li>
     <li>計器の＋と−、最大目盛を確かめ、「スイッチを入れる」を押します。配線を変えると自動で切れます。</li>
   </ol>
-  <p>「配線一覧」からも端子を選んだり、導線を外したりできます。キーボードでは Tab で選び、Enter で決定、矢印キーで部品を動かします。</p>
+  <p>キーボードでは Tab で選び、Enter で決定します。部品や導線、黄色い点は矢印キーで動きます。Shift を押しながらで大きく動きます。Esc で調整を終了します。</p>
   <button data-close>実験に戻る</button>
 </dialog>
 <dialog id="scaleView" aria-labelledby="scaleTitle">

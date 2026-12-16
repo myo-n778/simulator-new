@@ -194,142 +194,8 @@
       ${circle(0,0,meter(p)&&size(p)<.7?19:24,"transparent")}
     </g>`;
   }
-  function corners(points) {
-    const pts = [];
-    for (const p of points) {
-      let a=pts.at(-2), b=pts.at(-1);
-      if (b && b[0]===p[0] && b[1]===p[1]) continue;
-      if (a && ((a[0]===b[0] && b[0]===p[0]) || (a[1]===b[1] && b[1]===p[1]))) pts.pop();
-      pts.push(p);
-    }
-    let d = "M"+pts[0];
-    function towards(a,b) {
-      const scale = Math.min(.45, 21 / (Math.hypot(a[0]-b[0],a[1]-b[1]) || 1));
-      return [a[0]+(b[0]-a[0])*scale, a[1]+(b[1]-a[1])*scale];
-    }
-    for(let i=1;i<pts.length-1;i++) {
-      const p=pts[i];
-      d+="L"+towards(p,pts[i-1])+"Q"+p+" "+towards(p,pts[i+1]);
-    }
-    return d+"L"+pts.at(-1);
-  }
-  // Rectilinear visibility graph surrounding the equipment. Penalize bends
-  // and shared segments so that a removable cable has a visible section.
-  function router(board) {
-    const ends={}, exits={}, boxes=[], xs=new Set([10,155,232,278,330,570,622,668,745,890]), ys=new Set([10,184,215,244,293,315,342,370,454,494]);
-    const bound = (a,max) => Math.min(max,Math.max(10,a));
-    for (const p of board.parts) {
-      const [w,h]=bounds(p);
-      if (p.kind!=="junction") {
-        const l=bound(p.x-w-7,890), r=bound(p.x+w+7,890);
-        const t=bound(p.y-h-6,494), b=bound(p.y+h+6,494);
-        boxes.push({l,r,t,b,id:p.id});
-        xs.add(l).add(r); ys.add(t).add(b);
-      }
-      for(const side of model.sides(p.id)){
-        const pin=p.id+side;
-        const [x,y] = ends[pin]=pinAt(p,side);
-        const u=meter(p)||p.kind==="junction"?x:bound(p.x+(w+8)*(side==="L"?-1:1),890);
-        const v=meter(p)?bound(p.y+h+12,494):y;
-        exits[pin]=[u,v];
-        xs.add(u); ys.add(v);
-      }
-    }
-    const X=[...xs].sort((a,b)=>a-b), Y=[...ys].sort((a,b)=>a-b);
-    const tracks=[], adjacency=new Map();
-    function save(points) {
-      for(let i=1;i<points.length;i++) {
-        const [x,y]=points[i-1], [u,v]=points[i];
-        if(x===u && y===v) continue;
-        tracks.push(x===u?[2,x,Math.min(y,v),Math.max(y,v)]:[1,y,Math.min(x,u),Math.max(x,u)]);
-      }
-      return corners(points);
-    }
-    // Use the original classroom layout when clear. Do not route a wire to
-    // another post through a junction that it does not actually touch.
-    const original=board.name!=="free" && model.preset(board.name).parts.every(base=>{
-      const now=board.parts.find(p=>p.id===base.id);
-      return now && now.x===base.x && now.y===base.y;
-    });
-    function presetLead(a,b) {
-      if(!original) return null;
-      const pair=model.circuits[board.name].leads.find(s=>s===a+" "+b || s===b+" "+a);
-      if(!pair)return null;
-      const [from,to]=pair.split(" "), [x,y]=ends[from], [u,v]=ends[to];
-      const via = from==="PL" ? [[Math.min(u,300),y],[Math.min(u,300),v]] :
-        to==="PR" ? [[Math.max(x,600),y],[Math.max(x,600),v]] :
-        from==="JL" ? [[x,v]] : to==="KL" ? [[u,y]] : [];
-      const points=[[x,y],...via,[u,v]];
-      const intersects=points.some(([x,y],i)=>{
-        if(!i)return false;
-        const [u,v]=points[i-1];
-        return boxes.some(({id,l,r,t,b})=>(id==="M"||id==="V")&&
-          Math.max(x,u)>l && Math.min(x,u)<r && Math.max(y,v)>t && Math.min(y,v)<b);
-      });
-      return intersects?null:save(a===from?points:points.reverse());
-    }
-    function overlap([x,y],[u,v],dir,a,b) {
-      const [axis,lo,hi]=dir===1?[y,Math.min(x,u),Math.max(x,u)]:[x,Math.min(y,v),Math.max(y,v)];
-      let penalty=0;
-      for(const [other,k,min,max] of tracks) {
-        if(other!==dir||Math.abs(k-axis)>=21)continue;
-        const n=Math.min(hi,max)-Math.max(lo,min);
-        if(n>0)penalty+=n*(k===axis?7:4);
-      }
-      for(const pin of ["JL","KL"]) {
-        if(!ends[pin]||a===pin||b===pin)continue;
-        const [c,d]=dir===1?ends[pin]:[ends[pin][1],ends[pin][0]];
-        if(Math.abs(d-axis)<22&&c>=lo-14&&c<=hi+14)penalty+=180;
-      }
-      return penalty;
-    }
-    const index=(i,j)=>j*X.length+i;
-    const pos=k=>[X[k%X.length],Y[Math.floor(k/X.length)]];
-    const blocked=([x,y],[u,v]) => boxes.some(({l,r,t,b})=>
-      Math.max(x,u)>l && Math.min(x,u)<r && Math.max(y,v)>t && Math.min(y,v)<b);
-    function neighbors(k) {
-      if(adjacency.has(k)) return adjacency.get(k);
-      const [x,y]=pos(k), i=k%X.length, j=Math.floor(k/X.length), n=[];
-      for(const [u,v] of [[i-1,j],[i+1,j],[i,j-1],[i,j+1]]) {
-        if(u<0||v<0||u>=X.length||v>=Y.length) continue;
-        const id=index(u,v), q=pos(id);
-        if(!blocked([x,y],q)) n.push([id,i===u?2:1,Math.abs(x-q[0])+Math.abs(y-q[1])]);
-      }
-      adjacency.set(k,n);
-      return n;
-    }
-    function route(a,b) {
-      const preferred=presetLead(a,b);
-      if(preferred) return preferred;
-      const [sx,sy]=exits[a], [tx,ty]=exits[b];
-      const start=index(X.indexOf(sx),Y.indexOf(sy)), finish=index(X.indexOf(tx),Y.indexOf(ty));
-      const open=[{k:start,dir:0,total:0,cost:0}], best=new Map();
-      while(open.length) {
-        open.sort((a,b)=>b.total-a.total);
-        const step=open.pop();
-        if(step.k===finish) {
-          const path=[];
-          for(let s=step;s;s=s.parent) {
-            path.push(pos(s.k));
-          }
-          return save([ends[a],...path.reverse(),ends[b]]);
-        }
-        if(best.get(step.k*3+step.dir)<step.cost) continue;
-        for(const [k,dir,len] of neighbors(step.k)) {
-          const cost=step.cost+len+(step.dir && step.dir!==dir?39:0)+overlap(pos(step.k),pos(k),dir,a,b);
-          if((best.get(k*3+dir)??Infinity)<=cost) continue;
-          const [x,y]=pos(k);
-          best.set(k*3+dir,cost);
-          open.push({k,dir,cost,total:cost+Math.abs(tx-x)+Math.abs(ty-y),parent:step});
-        }
-      }
-      return save([ends[a],exits[a],[sx,ty],exits[b],ends[b]]);
-    }
-    return route;
-  }
-
   function wire([a,b], i, route, state) {
-    const d=route(a,b), live=state.result, current=live?.flows[i] || 0;
+    const d=route.d, live=state.result, current=live?.flows[i] || 0;
     const hot = live?.fault?.route?.includes(i);
     const [color,other]=hot?["#ff583d"]:wireColors(a,b);
     // For a meter-to-meter lead keep the colour of each end, even on bent routes.
@@ -338,16 +204,20 @@
       line(d,color,10,'class="jacket"');
     const dots = !live?.fault && current && state.motion ?
       line(d,"#fff8c8",6,`class="moving" stroke-dasharray="3 30" style="animation-duration:${.7/(.32+Math.abs(current)*4)}s;animation-direction:${current>0?"normal":"reverse"}"`) : "";
-    const tag = name(a)+" と "+name(b)+" の導線を外す";
-    return `<g data-wire="${i}" role="button" tabindex="0" aria-label="${tag}" data-flow="${current}" class="${hot?"hot":""}">
+    const tag = name(a)+" と "+name(b)+" の導線。ドラッグで移動、押すと"+(state.adjust?"選択":"取り外し");
+    return `<g id="cable-${i}" data-wire="${i}" data-a="${a}" data-b="${b}" data-bridges="${route.bridges}" role="button" tabindex="0" aria-label="${tag}" data-flow="${current}" class="${hot?"hot":""}">
       <title>${tag}</title>
       ${line(d,"#081721",16,'class="under"')+insulation+line(d,"#ffffff4d",2,'transform="translate(0 -2)"')}
       ${dots + line(d,"transparent",27,'class="touch"')}
     </g>`;
   }
   function scene(board,state,prev) {
-    const route=router(board);
-    const leads=board.wires.map((w,i)=>wire(w,i,route,state)).join("");
+    const routes=state.routes||root.MeterRouting.routeBoard(board,root.MeterDraw);
+    // Lift the selected hit area too, so a lead chosen from the connection
+    // list can be grabbed even where two paths coincide. Indices stay fixed.
+    const layers=board.wires.map((w,i)=>wire(w,i,routes[i],state));
+    if(layers[state.cable])layers.push(...layers.splice(state.cable,1));
+    const leads=layers.join("");
     const components=[], posts=[];
     for (const item of board.parts) {
       const p=meter(item)?{...item,value:model.range(board,item.id)}:item;
@@ -375,7 +245,13 @@
       }
       for(const side of model.sides(p.id)) posts.push(post(p,side,state.start===p.id+side,socket===p.id+side));
     }
-    return defs + leads + components.join("") + posts.join("") +
+    const handles=routes[state.cable]?.knots.map(([x,y],j)=>
+      `<g class="bend" role="button" tabindex="0" data-bend="${j}" aria-label="曲がり角 ${j+1}。ドラッグまたは矢印キーで移動、押すと解除" transform="translate(${x} ${y})">
+        <title>動かすと経路を変更、押すとこの点を解除</title>
+        ${circle(0,0,19,"transparent")+circle(0,0,11,"#092531","#fff",3)+circle(0,0,5,"#ffd465")}
+      </g>`).join("")||"";
+    return defs + leads + '<use id="traceWire" pointer-events="none"/>' +
+      components.join("") + handles + posts.join("") +
       '<path id="ghost" fill="none" stroke="#ffda7e" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 7" pointer-events="none"/>';
   }
   function symbol(id) {

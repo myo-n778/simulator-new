@@ -144,6 +144,39 @@ dialog [data-close]:hover:not(:disabled) { background:#075149 }
 #wireList { display:grid; gap:5px }
 #wireList button { gap:6px; background:#f2f6f7; font-size:14px; white-space:normal; text-align:left }
 #wireList strong { margin-left:auto; color:#aa3425; white-space:nowrap }
+.leadBanner { position:relative; flex:none }
+#tracePanel {
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:12px;
+  padding:3px 12px; background:#ffebad; color:#492f0b; font-size:clamp(14px,1.22vw,18px); font-weight:750;
+}
+#traceLabel { display:flex; align-items:center; gap:12px; font-weight:780 }
+#traceLabel i { position:relative; width:42px; height:4px; border-radius:5px; background:#805514 }
+#traceLabel i::before,#traceLabel i::after {
+  content:""; position:absolute; top:-4px; width:8px; height:8px;
+  border-radius:50%; border:2px solid #805514; background:#fff;
+}
+#traceLabel i::before { left:-1px }
+#traceLabel i::after { right:-1px }
+#bendHelp { font-size:13px; color:#755019; font-weight:650 }
+@media(max-width:1120px){ #bendHelp { display:none } }
+#tracePanel button { min-height:31px; padding:2px 9px; font-size:14px; background:#fffdf3; border-color:#ba8d37; color:#593705 }
+#wireMode { background:#214956; border:1px solid #477481; color:#d9fff6; min-width:104px; margin-right:6px }
+#wireMode[aria-pressed=true] { color:#102633; background:#9af5dc; border-color:#9af5dc }
+#wireMode[aria-pressed=true]:hover { background:#bdfbe8 }
+#wireMode:disabled { opacity:.62 }
+#board [data-wire],#board .bend { cursor:grab; touch-action:none }
+#board.dragWire,#board.dragWire * { cursor:grabbing }
+#board .bend:focus-visible circle:nth-of-type(2),#board .bend:hover circle:nth-of-type(2) { stroke:#ffe580 }
+#board .bend,.movable { -webkit-touch-callout:none }
+#board .trace .under { stroke:#fff0ac; stroke-width:19 }
+#board [data-wire].trace:focus-visible { outline:none }
+#board [data-wire].trace:focus-visible .under { stroke:#ffe57a; stroke-width:21 }
+#board [data-pin].trace .halo { stroke:#ffe573; stroke-width:5px }
+#board.tracing [data-wire]:not(.trace) { opacity:.32 }
+#board #traceWire { pointer-events:none }
+#wireList .wireRow { display:flex; gap:6px }
+.wireRow button { flex:1; min-width:0 }
+.wireRow input { background:#e0f5ee; color:#006559; border:1px solid #a1d9ca; border-radius:8px; padding:6px 12px; font-size:14px; font-weight:700 }
 #alert { background:#2c141c; color:white; text-align:center; padding:28px; border:2px solid #ff825b; box-shadow:0 0 70px #ff441955; overflow:auto }
 #alert::backdrop { background:#16030e73 }
 #alert:before,#alert:after { content:""; position:absolute; left:0; width:100%; height:10px; background:repeating-linear-gradient(-55deg,#ffb846 0 15px,#25151a 15px 30px) }
@@ -255,6 +288,27 @@ body.expand #board { max-height:max(405px,calc(100svh - 228px)) }
   #reset svg { pointer-events:none }
   #alert { padding:24px 14px }
   #board [data-pin] .halo { stroke-width:5px }
+}
+@media (max-width:610px) {
+  #wireMode { margin-right:1px; min-width:0; font-size:13px; padding:4px 6px }
+  #wireMode svg,#undo span { display:none }
+  #tracePanel { padding:3px 6px; gap:7px; line-height:1.3; font-size:13px }
+  #traceLabel { gap:6px }
+  #traceLabel i { width:22px; flex:none; height:3px }
+  #traceLabel i::before,#traceLabel i::after { width:6px; height:6px; top:-3px }
+  #tracePanel button { padding:4px 6px; font-size:12px }
+}
+@media (max-width:405px) {
+  #lab .toolbar button { padding:3px; min-width:26px }
+  #lab .toolbar #wireMode { margin-left:3px; padding:4px 5px; font-size:12px }
+  #state { font-size:12px }
+  #traceLabel { flex-wrap:wrap; gap:2px 6px; justify-content:center; font-size:12px }
+  #traceLabel span { white-space:nowrap }
+}
+@media (max-width:350px) {
+  #lab .toolbar button { min-width:23px; padding:2px }
+  #wiring { font-size:12px }
+  #state { font-size:11px; margin-left:1px }
 }
 @media (max-width:360px) {
   .kit { grid-template-columns:24% 76% }

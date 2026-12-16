@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const M=window.MeterModel, D=window.MeterDraw;
+  const M=window.MeterModel, D=window.MeterDraw, R=window.MeterRouting;
   const $=id=>document.getElementById(id);
   const board=$("board"), reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
   const query=new URLSearchParams(location.search);
@@ -11,6 +11,7 @@
   let active, taskName="single", prewired=query.get("start")==="wired";
   let start="", selected="", result=null, code="", instruction=null, practiceOpen=false;
   let angles={}, gesture=null, hints=0, faultTimer=0, stagedUpdate=0;
+  let adjust=false, cable=-1, routes=[], routeKey="";
   const data=()=>active.board;
   const onTask=()=>data().name!=="free";
   const part=id=>data().parts.find(p=>p.id===id);
@@ -25,11 +26,12 @@
     const board=M.preset(name);
     board.meterSize=.76;
     if(!prewired) board.wires=[];
+    board.bends=board.wires.map(()=>[]);
     return board;
   }
   const snapshot=()=>JSON.stringify({board:data()});
   function clearSelection(){
-    start=""; selected=""; instruction=null; hints=0;
+    start=""; selected=""; instruction=null; hints=0; cable=-1;
   }
   // A layout edit changes no circuit equations. A wiring edit still cuts the power.
   const electrical=b=>JSON.stringify([b.wires,b.parts.map(p=>[p.id,p.value])]);
@@ -42,7 +44,7 @@
     clearTimeout(faultTimer);
     if($("alert").open) $("alert").close();
     $("burst").hidden=true;
-    result=null; code=""; instruction=null; start=""; selected=""; hints=0;
+    result=null; code=""; adjust=false; clearSelection();
   }
   function restore(from,to) {
     if(!active[from].length) return;
@@ -111,6 +113,12 @@
     for(const button of document.querySelectorAll("[data-meter-size]"))
       pressed(button,Number(button.dataset.meterSize)===data().meterSize);
     $("arrange").disabled=!data().parts.length || !!result?.fault;
+    $("wireMode").disabled=!data().wires.length || !!result?.fault;
+    pressed($("wireMode"),adjust);
+    $("wireMode").querySelector("span").textContent=adjust?"調整を終了":"導線を調整";
+    const wireHelp=$("wireHelp");
+    wireHelp.querySelector("b").textContent=data().wires.length?"導線はドラッグで移動、":"導線は押すと";
+    wireHelp.lastChild.textContent=data().wires.length?"押すと外れます。":"外れます。";
     const target=$("target");
     if(target.dataset.name!==name) {
       target.dataset.name=name;
@@ -169,8 +177,12 @@
   }
 
   function redraw() {
-    const view={result,selected,start,target:active.target,motion:$("motion").checked,showValues:showValues()};
+    const key=JSON.stringify([data().parts,data().wires,data().bends]);
+    if(routeKey!==key){routes=R.routeBoard(data(),D);routeKey=key;}
+    const view={result,selected,start,target:active.target,motion:$("motion").checked,showValues:showValues(),
+      routes,cable,adjust};
     board.innerHTML=D.scene(data(),view,angles);
+    trace();
     const last=angles;
     angles={};
     for (const p of data().parts.filter(D.meter)) {
@@ -362,12 +374,14 @@
     }
     remember();
     data().wires.push([start,id]);
+    data().bends.push([]);
     disconnect(); render();
   }
   function cut(index) {
     if(!data().wires[index])return;
     remember(); disconnect();
     data().wires.splice(index,1);
+    data().bends.splice(index,1);
     instruction=["導線を1本外しました。","空いた端子と計器の端子を選ぶと、導線でつながります。"];
     render();
   }
@@ -375,6 +389,7 @@
     if(!part(id) || (onTask()&&!D.meter(part(id)))) return;
     remember(); disconnect();
     data().parts=data().parts.filter(p=>p.id!==id);
+    data().bends=data().bends.filter((_,i)=>data().wires[i].every(pin=>pin[0]!==id));
     data().wires=data().wires.filter(w=>w.every(pin=>pin[0]!==id));
     render();
   }
@@ -395,7 +410,16 @@
       const [first,last]=D.wireColors(a,b);
       button.style.setProperty("--lead",last?"linear-gradient(90deg,"+first+" 50%,"+last+" 50%)":first);
       strong.textContent="外す"; button.append(D.name(a)+" ↔ "+D.name(b),strong);
-      button.onclick=()=>cut(i); leads.append(button);
+      const row=document.createElement("div"), follow=document.createElement("input");
+      row.className="wireRow";
+      follow.type="button";follow.value="たどる";
+      follow.setAttribute("aria-label",D.name(a)+" と "+D.name(b)+" の導線をたどる");
+      follow.onclick=()=>{
+        $("leads").close();
+        adjust=true;selectCable(i);
+        board.querySelector('[data-wire="'+i+'"]').focus({preventScroll:true});
+      };
+      button.onclick=()=>cut(i); row.append(button,follow);leads.append(row);
     });
   }
 
@@ -422,7 +446,11 @@
     return !parts.some(other=>{
       if(other.id===p.id) return false;
       const [dx,dy]=clearance(p,other);
-      return Math.abs(x-other.x)<dx && Math.abs(y-other.y)<dy;
+      const horizontal=Math.abs(x-other.x);
+      const lower=y>=other.y?p:other;
+      // Include the small grip above a junction when it sits under a body.
+      const grip=lower.kind==="junction" && horizontal<dx-8?17:0;
+      return horizontal<dx && Math.abs(y-other.y)<dy+grip;
     });
   }
   // The nearest valid point is at the requested position, opposite a part's
@@ -436,6 +464,8 @@
       const [dx,dy]=clearance(p,other);
       xs.push(other.x-dx,other.x+dx);
       ys.push(other.y-dy,other.y+dy);
+      if(other.kind==="junction")ys.push(other.y-dy-17);
+      if(p.kind==="junction")ys.push(other.y+dy+17);
     }
     let best=null, cost=Infinity;
     for(const a of xs) for(const b of ys) {
@@ -470,8 +500,10 @@
       [p.x,p.y]=pos;
       fixed.push(p);
     }
-    if(b.meterSize===size && JSON.stringify(b.parts)===JSON.stringify(parts))return;
+    const resetBends=tidy && b.bends.some(group=>group.length);
+    if(!resetBends && b.meterSize===size && JSON.stringify(b.parts)===JSON.stringify(parts))return;
     remember();clearSelection();
+    if(resetBends)b.bends=b.wires.map(()=>[]);
     b.parts=parts;b.meterSize=size;render();
   }
   for(const button of document.querySelectorAll("[data-meter-size]"))
@@ -502,24 +534,107 @@
       "本体を動かすか、「"+label(id)+"を外す」を押します。"];
     render();
   }
+  // Only the layout owns the bends. Editing a live wire leaves its pin pair,
+  // current, colour, needle angle and answer untouched.
+  function trace(index=cable) {
+    const lead=!result?.fault && data().wires[index];
+    const mark=$("traceWire");
+    board.classList.toggle("tracing",!!lead);
+    board.classList.toggle("dragWire",!!gesture?.dragged && gesture.wire!==undefined);
+    for(const el of board.querySelectorAll(".trace"))el.classList.remove("trace");
+    if(lead){
+      board.querySelector('[data-wire="'+index+'"]').classList.add("trace");
+      mark.setAttribute("href","#cable-"+index);
+      for(const pin of lead)board.querySelector('[data-pin="'+pin+'"]').classList.add("trace");
+      $("fromPin").textContent=D.name(lead[0]);
+      $("toPin").textContent=D.name(lead[1]);
+    } else mark.removeAttribute("href");
+    $("tracePanel").hidden=!lead && !adjust;
+    $("traceHelp").hidden=!!lead;
+    $("traceLabel").hidden=!lead;
+    $("cableTip").style.visibility=lead||adjust?"hidden":"";
+    const all=!lead && adjust && data().bends.some(set=>set.length);
+    $("autoWire").hidden=!all && !(lead && index===cable && data().bends[index].length);
+    $("bendHelp").hidden=all || $("autoWire").hidden;
+    $("autoWire").textContent=all?"すべて自動":"自動に戻す";
+  }
+  function selectCable(i){
+    if(!data().wires[i] || result?.fault)return;
+    clearSelection();cable=i;render();
+  }
+  $("wireMode").onclick=()=>{
+    if(gesture || result?.fault)return;
+    adjust=!adjust;clearSelection();render();
+  };
+  $("autoWire").onclick=()=>{
+    if(gesture || result?.fault)return;
+    if(cable>=0 && data().bends[cable]?.length){
+      remember(); data().bends[cable]=[];
+    }else if(cable<0 && adjust && data().bends.some(set=>set.length)){
+      remember(); data().bends=data().wires.map(()=>[]);
+    }
+    render();
+  };
+  function removeBend(slot){
+    if(!data().bends[cable]?.[slot])return;
+    remember();data().bends[cable].splice(slot,1);render();
+  }
+  function bendAt(i,slot,x,y){
+    const r=routes[i];
+    if(slot===undefined){
+      const j=r.knots.findIndex(([u,v])=>Math.hypot(u-x,v-y)<17);
+      if(j<0)return {...R.grab(r,x,y),insert:true};
+      slot=j;
+    }
+    return {slot,point:r.knots[slot],axis:data().bends[i][slot][2],insert:false};
+  }
+  function moveBend(i,bend,x,y){
+    if(!Number.isFinite(x)||!Number.isFinite(y)||!data().bends[i])return;
+    const {keepOut}=R.equipment(data(),D,false);
+    const [u,v]=R.project([x,y],keepOut);
+    data().bends[i].splice(bend.slot,bend.insert?0:1,[u,v,bend.axis]);
+    bend.insert=false;
+  }
+  board.addEventListener("pointerover",e=>{
+    if(gesture||e.pointerType!=="mouse"||cable>=0||start)return;
+    const el=e.target.closest("[data-wire]");
+    if(el && !el.classList.contains("trace"))trace(Number(el.dataset.wire));
+  });
+  board.addEventListener("pointerout",e=>{
+    if(gesture||cable>=0||e.pointerType!=="mouse")return;
+    const el=e.target.closest("[data-wire]");
+    if(el && !el.contains(e.relatedTarget))trace();
+  });
+  board.addEventListener("focusin",e=>{
+    if(!gesture && e.target.hasAttribute("data-wire"))trace(Number(e.target.dataset.wire));
+  });
+  board.addEventListener("focusout",e=>{
+    if(!gesture && e.target.hasAttribute("data-wire"))trace();
+  });
   function clickItem(el) {
     if(el.dataset.pin) pin(el.dataset.pin);
-    else if(el.dataset.wire!==undefined) cut(Number(el.dataset.wire));
+    else if(el.dataset.bend!==undefined)removeBend(Number(el.dataset.bend));
+    else if(el.dataset.wire!==undefined) {
+      const i=Number(el.dataset.wire);
+      if(adjust)selectCable(i);else cut(i);
+    }
     else if(el.classList.contains("movable")) {
       const id=el.dataset.part;
       if((id==="M"||id==="V") && !start && !result?.fault) reader.open(id,false);
       else selectPart(id);
     }
   }
-  const pickSelector="[data-pin],[data-wire],.movable";
+  const pickSelector="[data-pin],[data-wire],[data-bend],.movable";
   function gestureStart(e,item) {
     if(gesture||e.button!==0||!e.isPrimary||result?.fault) return;
-    const {pin,part:id,pick,wire}=item.dataset;
+    const {pin,part:id,pick,bend}=item.dataset;
+    const wire=bend!==undefined?cable:item.dataset.wire!==undefined?Number(item.dataset.wire):undefined;
     const selectedPart=id?part(id):null, [x,y]=point(e);
     const host=pick?item:board;
     host.setPointerCapture(e.pointerId);
-    gesture={item,pin,id,pick,wire,host,token:e.pointerId,x:e.clientX,y:e.clientY,dragged:false,
+    gesture={item,pin,id,pick,wire,host,token:e.pointerId,x:e.clientX,y:e.clientY,dragged:false,previousCable:cable,
       before:snapshot(), offset:selectedPart?[selectedPart.x-x,selectedPart.y-y]:null};
+    if(wire!==undefined)gesture.bend=bendAt(wire,bend===undefined?undefined:Number(bend),x,y);
   }
   function interrupt() {
     if(!gesture)return;
@@ -528,7 +643,9 @@
     if(g.host.hasPointerCapture(g.token)) g.host.releasePointerCapture(g.token);
     cancelAnimationFrame(stagedUpdate);
     $("dragLabel")?.remove();
-    if(g.dragged && g.id) Object.assign(active,JSON.parse(g.before));
+    if(g.dragged && (g.id||g.wire!==undefined)) {
+      Object.assign(active,JSON.parse(g.before));cable=g.previousCable;
+    }
     render();
   }
   function nearPin(e) {
@@ -548,9 +665,10 @@
       e.preventDefault();
   },{passive:false});
   board.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary || gesture)return;
     const item=e.target.closest(pickSelector);
     if(!item) {
-      if(start||selected){clearSelection();render();}
+      if(start||selected||cable>=0){clearSelection();render();}
       return;
     }
     gestureStart(e,item);
@@ -560,6 +678,12 @@
     if(!p) return;
     const [a,b]=position(p,x+g.offset[0],y+g.offset[1]);
     if(fits(p,a,b)){p.x=a;p.y=b;return;}
+    // A sub-pixel pointer difference near a component must not strand
+    // the dragged part on the opposite side of the bench.
+    const near=vacant(p,[a,b]);
+    if(near && Math.hypot(near[0]-a,near[1]-b)<=14){
+      [p.x,p.y]=near;return;
+    }
     // Slide along the edge instead of sticking when one coordinate is blocked.
     if(fits(p,a,p.y))p.x=a;
     else if(fits(p,p.x,b))p.y=b;
@@ -570,7 +694,9 @@
     if(!g.dragged) {
       if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<6) return;
       g.dragged=true;
-      if(g.pin || g.id) {
+      if(g.wire!==undefined){
+        clearSelection();cable=g.wire;
+      } else if(g.pin || g.id) {
         if(g.pin) { disconnect(); start=g.pin; }
         else clearSelection();
         render();
@@ -583,8 +709,9 @@
       $("ghost").setAttribute("d","M"+sx+" "+sy+"L"+x+" "+y);
       $("ghost").setAttribute("stroke",D.leads[g.pin]||D.leads[end]||"#ffda7e");
       for(const q of board.querySelectorAll("[data-pin]")) q.classList.toggle("candidate",q.dataset.pin===end);
-    } else if(g.id) {
-      movePart(g,x,y);
+    } else if(g.id || g.wire!==undefined) {
+      if(g.id)movePart(g,x,y);
+      else moveBend(g.wire,g.bend,x,y);
       cancelAnimationFrame(stagedUpdate);
       stagedUpdate=requestAnimationFrame(redraw);
     } else if(g.pick) {
@@ -614,8 +741,9 @@
       redraw();
       if(end&&end!==g.pin) pin(end);
       else { start=""; instruction=["導線はまだつながっていません。","丸い端子の上で指を離してください。"]; render(); }
-    } else if(g.id){
-      movePart(g,x,y);
+    } else if(g.id || g.wire!==undefined){
+      if(g.id)movePart(g,x,y);
+      else moveBend(g.wire,g.bend,x,y);
       if(g.before!==snapshot()) remember(g.before);
       render();
     } else if(g.pick) {
@@ -640,9 +768,24 @@
   board.addEventListener("keydown",e=>{
     const item=e.target.closest(pickSelector);
     if(!item) return;
-    const {pin,part:id}=item.dataset;
+    const {pin,part:id,wire,bend}=item.dataset;
+    const i=bend!==undefined?cable:Number(wire);
+    let focus;
     if(["Enter"," "].includes(e.key)) {
       e.preventDefault(); clickItem(item);
+      if(adjust && wire!==undefined)focus='[data-wire="'+i+'"]';
+    } else if((wire!==undefined||bend!==undefined) && e.key.startsWith("Arrow")){
+      e.preventDefault();
+      const [dx,dy]=({ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]})[e.key];
+      const step=e.shiftKey?30:10;
+      const path=board.querySelector('[data-wire="'+i+'"] .under');
+      const p=path.getPointAtLength(path.getTotalLength()/2);
+      const grip=bendAt(i,bend!==undefined?Number(bend):routes[i].knots.length?0:undefined,p.x,p.y);
+      remember();clearSelection();cable=i;
+      moveBend(i,grip,grip.point[0]+dx*step,grip.point[1]+dy*step);
+      render();focus='[data-bend="'+grip.slot+'"]';
+    } else if(bend!==undefined && ["Backspace","Delete"].includes(e.key)) {
+      e.preventDefault();removeBend(Number(bend));focus='[data-wire="'+i+'"]';
     } else if(id && ["Delete","Backspace"].includes(e.key)) {
       e.preventDefault(); remove(id);
     } else if(id && e.key.startsWith("Arrow")) {
@@ -651,7 +794,7 @@
       const p=part(id), step=e.shiftKey?30:10, q=position(p,p.x+dx*step,p.y+dy*step);
       if(fits(p,...q)) {remember(); clearSelection(); [p.x,p.y]=q;render();}
     } else return;
-    const dest=pin?board.querySelector('[data-pin="'+pin+'"]'):id?board.querySelector('[data-part="'+id+'"]'):null;
+    const dest=focus?board.querySelector(focus):pin?board.querySelector('[data-pin="'+pin+'"]'):id?board.querySelector('[data-part="'+id+'"]'):null;
     (dest||$("viewport")).focus({preventScroll:true});
   });
 
@@ -659,7 +802,7 @@
     if(document.querySelector("dialog[open]")) return;
     if(e.key==="Escape"){
       if(gesture){interrupt();return;}
-      if(start||selected){clearSelection();render();}
+      if(start||selected||cable>=0||adjust){adjust=false;clearSelection();render();}
       else if(document.body.classList.contains("expand")) setFull(false);
     }else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!e.target.closest("select,input")){
       e.preventDefault(); $(e.shiftKey?"redo":"undo").click();
