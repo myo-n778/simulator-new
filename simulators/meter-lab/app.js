@@ -30,6 +30,31 @@
     return board;
   }
   const snapshot=()=>JSON.stringify({board:data()});
+  // Only an explicit correct answer earns a mark. Redrawing a live circuit
+  // (for instance when a lead moves) must not replay the animation.
+  const mark=$("correctMark");
+  let markTimer;
+  function clearMark(){
+    clearTimeout(markTimer);
+    mark.hidden=true;
+  }
+  function showMark(target){
+    clearMark();
+    // A modal dialog paints above the page, including its fixed overlays.
+    (target.closest("dialog")||document.body).append(mark);
+    const r=target.getBoundingClientRect();
+    const left=Math.max(r.left,0), top=Math.max(r.top,0);
+    const w=Math.min(innerWidth,r.right)-left, h=Math.min(innerHeight,r.bottom)-top;
+    // A touch user may have scrolled the entire board away to reach the switch.
+    const limit=Math.min(innerWidth*.68,innerHeight*.68,440);
+    const fits=Math.min(w,h)>=Math.min(limit*.65,210);
+    mark.style.left=(fits?left+w/2:innerWidth/2)+"px";
+    mark.style.top=(fits?top+h/2:innerHeight/2)+"px";
+    mark.style.width=(fits?Math.min(limit,w*.88,h*.88):limit)+"px";
+    mark.hidden=false;
+    markTimer=setTimeout(clearMark,800);
+  }
+  window.addEventListener("pagehide",clearMark);
   function clearSelection(){
     start=""; selected=""; instruction=null; hints=0; cable=-1;
   }
@@ -41,6 +66,7 @@
     active.future=[];
   }
   function disconnect() {
+    clearMark();
     clearTimeout(faultTimer);
     if($("alert").open) $("alert").close();
     $("burst").hidden=true;
@@ -343,6 +369,7 @@
     if(code==="ok") passed.add(key());
     if(result.fault) trip(result.fault);
     render();
+    if(code==="ok") showMark($("viewport"));
   }
   function clearAlert() {
     if(!result?.fault) return;
@@ -841,6 +868,7 @@
     render();
   };
   const reader=window.MeterReading({
+    showMark,clearMark,
     measurement(id){
       const gauge=result?.meters[id], socket=M.socket(data(),id);
       return {socket,reading:live() && gauge?.connected ? gauge.reading : null};
@@ -860,8 +888,8 @@
   $("practice").onclick=()=>{
     if(!result?.fault) reader.open(active.goal,true);
   };
-  $("how").onclick=()=>$("help").showModal();
-  $("wiring").onclick=()=>{list();$("leads").showModal();};
+  $("how").onclick=()=>{clearMark();$("help").showModal();};
+  $("wiring").onclick=()=>{clearMark();list();$("leads").showModal();};
   $("alert").addEventListener("close",clearAlert);
   for(const el of document.querySelectorAll("[data-close]")) el.onclick=()=>el.closest("dialog").close();
   $("power").onclick=power; $("hint").onclick=hint; $("next").onclick=next;

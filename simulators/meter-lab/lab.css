@@ -192,7 +192,16 @@ dialog [data-close]:hover:not(:disabled) { background:#075149 }
 #burst { pointer-events:none; position:absolute; inset:0; background:radial-gradient(circle at 50% 50%,#ffb7358c,#ed350622 52%,#fa240c66); box-shadow:inset 0 0 60px #ff4615 }
 #burst i { background:linear-gradient(90deg,#ff520200,#fff8a6); position:absolute; width:20%; height:5px; left:50%; top:50%; transform-origin:0 50%; transform:rotate(var(--angle)) translateX(110%); border-radius:100% }
 #dragLabel { position:fixed; z-index:50; pointer-events:none; color:white; padding:8px 14px; border-radius:10px; background:#005953; transform:translate(-50%,-105%); box-shadow:0 5px 16px #002b4055 }
+#correctMark { position:fixed; z-index:1100; transform:translate(-50%,-50%); pointer-events:none; user-select:none; filter:drop-shadow(0 3px 4px #24060736) }
+#correctMark svg { display:block; width:100%; height:auto }
 @media (prefers-reduced-motion:no-preference) {
+  #correctMark svg { animation:drawMark .8s ease-out both; stroke-dasharray:541 }
+  @keyframes drawMark {
+    0% { stroke-dashoffset:541; opacity:0 }
+    10% { opacity:1 }
+    28%,75% { stroke-dashoffset:0; opacity:1 }
+    100% { stroke-dashoffset:0; opacity:0 }
+  }
   #alert[open] { animation:alarm .34s ease-out both }
   .slammed { animation:shake .34s ease-out }
   #burst i { animation:spark .65s ease-out both }

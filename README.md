@@ -22,6 +22,8 @@
 
 計器を押すか、配線台へドラッグします。導線を外すときは線を押します。つなぐときは丸い端子を2つ押すか、端子から端子までドラッグします。「配線一覧」からも操作できます。スイッチを入れると、指定された豆電球を測れているか確認できます。
 
+配線に正解すると、約0.8秒間、大きな赤い丸が出ます。目盛りを読む問題では、段と数値の両方が合ったときに出ます。丸が消える前でも次の問題に進めます。
+
 導線の途中をドラッグすると、両端をつないだまま通り道を変えられます。黄色い点をドラッグするとその位置を変更でき、点を押すとその曲がり角だけ消せます。「導線を調整」を選んでから線を押すと、線を外さずに両端を確認できます。重なった線は「配線一覧」の「たどる」で選んでください。「自動に戻す」は選択した線にだけ効きます。
 
 電池・豆電球・計器は本体をドラッグして動かします。つないだ導線は部品を追い、スイッチは入れたままにできます。計器の大きさは小・中・大から選べます。小さくするときは、計器の本体を押して目盛りを拡大すると便利です。部品が混み合ったら「配置を整える」で配線を残したまま並べ直せます。
@@ -67,6 +69,7 @@ node scripts/verify-catalog.cjs http://127.0.0.1:8765/ local
 node scripts/verify-meter-lab.cjs --model
 node scripts/verify-meter-lab.cjs http://127.0.0.1:8765/ local
 node scripts/verify-meter-wires.cjs http://127.0.0.1:8765/ local
+node scripts/verify-meter-circle.cjs http://127.0.0.1:8765/ local
 node scripts/verify-ohm-water.cjs --model
 node scripts/verify-ohm-water.cjs http://127.0.0.1:8765/ local
 node scripts/verify-lessons.cjs http://127.0.0.1:8765/ local

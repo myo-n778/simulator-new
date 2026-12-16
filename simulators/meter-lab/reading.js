@@ -23,7 +23,7 @@
     return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(s) && s.length<=12 ? Number(s) : null;
   }
 
-  root.MeterReading=({measurement,mask})=>{
+  root.MeterReading=({measurement,mask,showMark,clearMark})=>{
     const dialog=$("scaleView"), answer=$("answer"), dial=$("bigDial");
     const options=[...$("rowChoices").querySelectorAll("button")];
     const samples={};
@@ -48,6 +48,7 @@
         solved?$("judge").textContent:$("scaleNote").textContent));
     }
     function display() {
+      clearMark();
       if(drill && !samples[id]) samples[id]=example(id);
       ({socket,reading}=drill?samples[id]:measurement(id));
       const canRead=!!socket && Number.isFinite(reading);
@@ -119,6 +120,7 @@
       $("reveal").disabled=true;
       paint();
       $("newProblem").focus({preventScroll:true});
+      if(correct) showMark(dial);
     }
     $("readQuiz").onsubmit=e=>{
       e.preventDefault();
@@ -156,6 +158,7 @@
     $("closeDial").onclick=()=>dialog.close();
     dialog.addEventListener("close",()=>{
       if(dialog.open)return;
+      clearMark();
       mask(false);
       answer.value="";
       dial.replaceChildren();
