@@ -183,6 +183,7 @@ async function checkSpecial(page, v) {
 async function compare(page,v,model) {
   const el=s=>page.locator(s);
   const open=el(".observe-open");
+  if(v.id==="coil-ring-induction") await el('[data-view="xy"]').click();
   await open.click();
   if (model) {
     await el(".lab-compare-pair canvas").first().waitFor();
@@ -222,6 +223,9 @@ async function compare(page,v,model) {
     await el("#showValues").uncheck();
     await el("#wired").click();
     await el("#showValues").uncheck();
+  }
+  else if (v.id==="coil-ring-induction") {
+    await el("#projection").check();
   }
   else if (v.id==="gravitation") {
     const group=el("details:has(#v0Mul) > summary");
@@ -265,6 +269,12 @@ async function compare(page,v,model) {
     return new Set(new Uint32Array(ctx.getImageData(0,0,120,65).data.buffer)).size>3;
   }));
   assert(drawings.length>=2 && drawings.every(Boolean),"empty saved drawing");
+  if (v.id==="coil-ring-induction") {
+    assert.match(text[0],/原点を通る断面/);
+    assert.match(text[1],/全体の投影/);
+    assert.match(text[1],/誘導電流 I₂/);
+    assert.equal(await el(".observe-popup .view").locator("option").first().innerText(),"xy 投影図");
+  }
   if (v.id==="ohm-water") assert(text[1].includes("1.2 V"));
   if (v.id==="meter-lab") {
     assert(text[1].includes("導線 2"));

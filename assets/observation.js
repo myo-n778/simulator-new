@@ -76,6 +76,15 @@
       const value=node.textContent.replace(/^現在\s*[:：]\s*/,"");
       return clean(name+" "+value);
     });
+    if (byId("simDate") && byId("heliocanvas")) facts.push(clean(byId("simDate").textContent));
+    if (byId("viewNote") && byId("meters")) {
+      if (coilView()!=="立体図") facts.push(clean(byId("viewNote").textContent));
+      facts.push("時刻 "+clean(byId("clock").textContent));
+      for (const row of document.querySelectorAll("#meters > div")) {
+        if (row.querySelector("span")?.textContent.match(/I₁|I₂/))
+          facts.push(clean(row.firstElementChild.textContent+" "+row.lastElementChild.textContent));
+      }
+    }
     const note=document.querySelector(".interference-readout");
     if (note) facts.push(clean(note.innerText));
     if (byId("diceCanvas")) {
@@ -134,8 +143,16 @@
     return host;
   }
 
+  function coilView() {
+    const view=document.querySelector('#views [data-view][aria-pressed="true"]')?.dataset.view;
+    if (!view || view==="3d") return "立体図";
+    return view+(byId("projection")?.checked?" 投影図":" 断面");
+  }
+
   function sourceName(n, index) {
-    const names={sim:"運動", scene:"様子", world:"立体図", graph:"グラフ", view:"運動", spdHist:"速度分布",
+    if (n.id==="world") return coilView();
+    const names={sim:"運動", scene:"様子", graph:"グラフ", view:"運動", spdHist:"速度分布",
+      heliocanvas:"太陽中心の上面図", geocanvas:"地球から見た軌跡",plot:"グラフ",
       gx:"位置", gy:"位置", gv:"速度", gp:"運動量", gk:"運動エネルギー", qGraph:"変位", vGraph:"速度",
       oneParty:"当事者",twoParty:"当事者",oneThird:"第3者",twoThird:"第3者",oneTop:"上空",twoTop:"上空",
       pv:"p–V 図",tv:"T–V 図",water:"水流",circuit:"回路",board:"配線台",diceCanvas:"サイコロ"};
@@ -300,7 +317,16 @@
         const frame=snap.images.find(x=>x.name===current.images[index].name) || snap.images[index] || snap.images[0];
         const prefix=before?"基準":"現在";
         label.append(element("strong","",prefix+"　"+(names.join(" ・ ") || frame.name)));
-        if (snap.result) label.append(document.createTextNode(snap.result));
+        if (snap.result) {
+          const parts=snap.result.split("　");
+          parts.forEach((value,i)=>{
+            if (i) label.append(document.createTextNode("　"));
+            const fact=element("span","",value);
+            fact.style.display="inline-block";
+            fact.style.maxWidth="100%";
+            label.append(fact);
+          });
+        }
         figure.append(label,frame.image);
         pair.append(figure);
       };
