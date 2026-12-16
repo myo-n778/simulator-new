@@ -8,7 +8,7 @@
     if (text) n.textContent = text;
     return n;
   };
-  const visible = n => !n.closest("[hidden],details:not([open])") && n.getClientRects().length && n.clientWidth;
+  const visible = n => !n.closest("[hidden],details:not([open])") && n.getClientRects().length && n.getBoundingClientRect().width>0;
   const byId = key => document.getElementById(key);
   const clean = value => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 76);
 
@@ -16,12 +16,19 @@
     const map = new Map();
     const fields = document.querySelectorAll("input[type=range],input[type=number],select,input[type=checkbox],input[type=radio]");
     fields.forEach((field, i) => {
-      if (!visible(field) || field.closest(".sim-shell-header,[data-remake-settings]")) return;
+      // Gravity parameters stay active when their settings group is folded.
+      const gravityRange=field.type==="range" && byId("nowVOut") && field.closest("details");
+      if ((!visible(field) && !gravityRange) || field.closest(".sim-shell-header,[data-remake-settings]")) return;
       const id = field.id || field.dataset.key || field.dataset.color || "control-" + i;
-      if (field.type === "number" && byId(id.replace(/(Number|_num|Num|Val|n)$/,""))?.type === "range") return;
+      if (field.type==="number") {
+        const stem=id.replace(/(Number|_num|Num|Val|n)$/,"");
+        if ([stem,stem+"Range",stem+"Sec"].some(key=>byId(key)?.type==="range")) return;
+      }
       const label = field.labels?.[0]?.cloneNode(true);
-      label?.querySelectorAll("output,input,select,strong[data-output]").forEach(n=>n.remove());
-      const name = clean(field.getAttribute("aria-label") || label?.textContent || field.title);
+      label?.querySelectorAll("output,input,select,strong[data-output],span[id$=Val],span[id$=Text]").forEach(n=>n.remove());
+      const adjacent=field.previousElementSibling;
+      const name = clean(field.getAttribute("aria-label") || label?.textContent ||
+        (adjacent?.matches("label") && adjacent.textContent) || field.title).replace(/\s*=\s*$/,"");
       if (!name || field.type==="radio" && !field.checked) return;
       let value = field.value;
       if (field.tagName==="SELECT") value=field.selectedOptions[0]?.textContent;
@@ -33,10 +40,12 @@
         if (/^(one|two)V/.test(id)) value+=" m/s";
         if (/^(one|two)X/.test(id)) value+=" m";
       }
+      if (id==="timeScale" && byId("timeScaleVal")) value="×"+value;
       if (id==="volts") value+=" V";
       if (id==="ohms") value+=" Ω";
       const key = field.type==="radio"?field.name:id;
-      map.set(key,{name:field.type==="radio"?"選択":name,value:clean(value)});
+      const groups={absP:"圧力の設定",absV:"体積の設定",absT:"温度の設定",stepProc:"状態変化"};
+      map.set(key,{name:field.type==="radio"?(groups[key]||"選択"):name,value:clean(value)});
     });
     for(const row of document.querySelectorAll(".choice[data-key]")) {
       const name=clean(row.getAttribute("aria-label"));
@@ -56,10 +65,16 @@
       ["voltage","電源の電圧"],["current","全体の電流"],["lampPower","電力"],
       ["oneRelReadout","相対速度"],["twoSpeedReadout","相対速度の大きさ"],
       ["observedY",""],["timeReadout","時刻"],["totalRolls","試行回数"],
+      ["nowROut","軌道半径"],["nowVOut","速さ"],["currentState",""],
+      ["x0Echo","参照点 x₀ ="],["fx0","f(x₀) ="],
     ];
     const facts = readings.map(([id,name])=>{
       const node = byId(id);
-      return node && visible(node) && node.tagName!=="INPUT" ? clean(name+" "+node.textContent) : "";
+      // The meter exercise uses “current” and “voltage” for task buttons.
+      // Never take their text, or any student input, as a measured value.
+      if (!node || !visible(node) || node.matches("input,select,button,textarea")) return "";
+      const value=node.textContent.replace(/^現在\s*[:：]\s*/,"");
+      return clean(name+" "+value);
     });
     const note=document.querySelector(".interference-readout");
     if (note) facts.push(clean(note.innerText));

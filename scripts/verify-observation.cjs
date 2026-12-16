@@ -155,7 +155,26 @@ async function compare(page,v,model) {
   await save.click();
   await el(".observe-popup").waitFor({state:"hidden"});
   assert.equal(await open.getAttribute("aria-pressed"),"true");
-  if (v.id==="meter-lab") await el("#wired").click();
+  if (v.id==="meter-lab") {
+    await el("#showValues").uncheck();
+    await el("#wired").click();
+    await el("#showValues").uncheck();
+  }
+  else if (v.id==="gravitation") {
+    const group=el("details:has(#v0Mul) > summary");
+    await group.click();
+    await el("#v0Mul").fill("1.15");
+    await group.click();
+  }
+  else if (v.id==="ideal-gas-process") {
+    await el('input[name="absV"][value="2"]').check();
+    await el("#execStep").click();
+  }
+  else if (v.id==="function-graph") {
+    await el("#fnInput").fill("cos(x)");
+    await el("#drawBtn").click();
+    await page.waitForFunction(()=>document.querySelector("#fx0").textContent.includes("0.54"));
+  }
   else if (v.id==="dice-roll") await el("#rollOnce").click();
   else if (v.id==="ohm-water") await el("#volts").fill("1.2");
   else {
@@ -184,7 +203,19 @@ async function compare(page,v,model) {
   }));
   assert(drawings.length>=2 && drawings.every(Boolean),"empty saved drawing");
   if (v.id==="ohm-water") assert(text[1].includes("1.2 V"));
-  if (v.id==="meter-lab") assert(text[1].includes("導線 2"));
+  if (v.id==="meter-lab") {
+    assert(text[1].includes("導線 2"));
+    assert.doesNotMatch(text.join(" "),/電源の電圧|全体の電流|[0-9]\s*(mA|A|V)\b/);
+  }
+  if (v.id==="gravitation") {
+    assert.match(text[1],/初期速度.*1\.15/);
+    assert.match(text[1],/速さ.*km\/s/);
+  }
+  if (v.id==="ideal-gas-process") assert.match(text[1],/体積の設定.*2.*V=/);
+  if (v.id==="function-graph") assert.match(text[1],/f\(x₀\) = 0\.54/);
+  if (v.id==="ladder") assert.equal(text[1].match(/はしごの角度/g)?.length,1);
+  if (v.id==="spring-oscillation" || v.id==="momentum")
+    assert.doesNotMatch(text.join(" "),/(\d+\.\d+) \1(?:\D|$)/);
   await el(".observe-popup .arrange").selectOption("before");
   assert.equal(await el(".observe-pair figure").count(),1);
   await el(".observe-popup .arrange").selectOption("pair");
