@@ -676,6 +676,7 @@ async function testUI() {
     await click("addM"); await join("M1","M2"); await expectFeedback(/1つ/);
     assert.equal(await at("[data-wire]").count(),2);
     out.rejected=true;
+    assert.deepEqual(out.catalogIcons,[],"教材一覧のアイコンを読み込めません");
     assert.deepEqual(out.errors,[]);assert.deepEqual(out.warnings,[]);
     out.pass=true;
     console.log("Meter lab UI OK",out.engine,out.tasks.length,"wired",out.bare.length,"unwired",out.practice.length,

@@ -28,8 +28,36 @@ async function verify() {
     new URL(r.request().url()).origin === new URL(base).origin ? r.continue() : r.abort(),
   );
   try {
+    const watchIcon = (message) => {
+      if (message.type() === "error" && /favicon|apple-touch-icon/.test(message.location().url))
+        errors.push("catalog icon: " + message.location().url);
+    };
+    p.on("console", watchIcon);
     await goto("./");
     await loaded();
+    // The site may be mounted at / or at /simulator-new/. Check the actual
+    // browser resolutions and decoded assets, including the PNG fallback.
+    out.icons = await p.locator('link[rel="icon"],link[rel="apple-touch-icon"]').evaluateAll((links) =>
+      links.map((link) => [link.rel, link.sizes.value, link.href]),
+    );
+    const expectedIcons = [
+      ["icon", "32x32", "favicon-32.png"],
+      ["icon", "any", "favicon.svg"],
+      ["apple-touch-icon", "180x180", "apple-touch-icon.png"],
+    ];
+    assert.deepEqual(out.icons, expectedIcons.map(([rel, size, file]) =>
+      [rel, size, new URL("./assets/" + file, base).href]));
+    for (const [, size, url] of out.icons) {
+      const image = await p.evaluate(async (href) => {
+        const img = new Image();
+        img.src = href;
+        await img.decode();
+        return [img.naturalWidth, img.naturalHeight];
+      }, url);
+      if (size === "any") assert(image[0] > 0 && image[1] > 0);
+      else assert.equal(image.join("x"), size);
+    }
+    p.off("console", watchIcon);
     out.count = await count();
     assert.equal(out.count, courses.length);
     const urls = await p.evaluate(() => [
