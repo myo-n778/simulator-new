@@ -58,9 +58,58 @@ function checkModelControls() {
   return trials;
 }
 
+// Exclude the labels and the coil from the colour measurements. The
+// min/max rows give the visible height of the trace, independent of DPR.
+function traceBounds(canvas, ink) {
+  const {width:w,height:h}=canvas, pixels=canvas.getContext("2d").getImageData(0,0,w,h).data;
+  let left=w,right=0,top=h,bottom=0;
+  const decay=ink==="marker";
+  // The blue current legend sits above the first cycle.
+  const x0=decay ? .045 : ink==="amps" ? .73 : .535;
+  for(let y=Math.floor(h*.12);y<h*.9;y++){
+    for(let x=Math.floor(w*x0);x<w*(decay ? .65 : .956);x++){
+      const index=4*(y*w+x);
+      const [r,g,b]=[pixels[index],pixels[index+1],pixels[index+2]];
+      const on=ink==="emf" ? b-r>60 && b-g>80 && r>80 :
+        ink==="amps" ? b-r>68 && g-r>25 && b-g>42 : r-g>94 && r-b>84;
+      if(!on)continue;
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+  }
+  return {height:(bottom-top+1)/h,x:(left+right)/(2*w),y:(top+bottom)/(2*h)};
+}
+
 async function checkSpecial(page, v) {
   const el=s=>page.locator(s);
   const wait=ms=>page.waitForTimeout(ms);
+  if (v.id==="electromagnetic-induction") {
+    const canvas=el(".lab-canvas");
+    const a=await canvas.evaluate(traceBounds,"emf");
+    await el("#condition-turns").fill("200");
+    const b=await canvas.evaluate(traceBounds,"emf");
+    assert(a.height>.2 && Math.abs(b.height/a.height-2)<.08,"coil on main graph "+JSON.stringify([a,b]));
+    return {a,b};
+  }
+  if (v.id==="ac-circuit") {
+    await el("#condition-voltage").fill("48");
+    const amps=Number.parseFloat(await el(".lab-readout strong").nth(3).innerText());
+    assert(Math.abs(amps-48/Math.hypot(20,10*Math.PI-200/Math.PI))<.00051);
+    return {amps};
+  }
+  if (v.id==="radioactive-decay") {
+    await el('[data-action=step]').click();
+    assert.match(await el(".lab-status").innerText(),/24\.2 s/);
+    await el('[data-action=reset]').click();
+    await el("#condition-halfLife").fill("22");
+    return {remaining:await el(".lab-readout strong").nth(1).innerText()};
+  }
+  if (v.id==="photoelectric-effect") {
+    const emission=()=>el(".lab-readout strong").last().innerText();
+    assert.equal(await emission(),"あり");
+    await el("#condition-frequency").fill("4");
+    assert.equal(await emission(),"なし");
+    return {emission:await emission()};
+  }
   if (v.id==="phase-diagram") {
     const temp=el("#condition-temperature"),pressure=el("#condition-logPressure");
     const phase=()=>el(".lab-readout strong").nth(1).innerText();
@@ -190,6 +239,18 @@ async function compare(page,v,model) {
     await page.waitForFunction(()=>[...document.querySelectorAll(".lab-compare-pair figcaption strong")].every(n=>n.textContent.trim()));
     const text=await el(".lab-compare-pair figcaption").allTextContents();
     assert.equal(text.length,2);
+    if (["electromagnetic-induction","ac-circuit","radioactive-decay"].includes(v.id)) {
+      const ink={"electromagnetic-induction":"emf","ac-circuit":"amps","radioactive-decay":"marker"}[v.id];
+      const pictures=el(".lab-compare-pair canvas");
+      const [a,b]=await Promise.all([0,1].map(i=>pictures.nth(i).evaluate(traceBounds,ink)));
+      if(ink==="marker"){
+        assert.match(text[0],/残存核数.*50 個/);
+        assert.match(text[1],/残存核数.*187\.8 個/);
+        assert(a.y>b.y+.15 && Math.abs(a.x-b.x)<.01,"time marker "+JSON.stringify([a,b]));
+      } else {
+        assert(a.height>.12 && Math.abs(b.height/a.height-2)<.12,"wave heights "+JSON.stringify([a,b]));
+      }
+    }
     if (v.id==="radiation-shielding") {
       assert.match(text[0],/紙 0\.1 mm.*β線の透過率.*100%/);
       assert.match(text[1],/アルミ板 4 mm.*β線の透過率.*　0%/);

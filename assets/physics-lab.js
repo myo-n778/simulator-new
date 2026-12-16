@@ -290,9 +290,20 @@
     };
   }
 
+  // Keep the two time axes in step. A large frequency ratio still needs
+  // enough pixels per cycle for the faster wave to be legible.
+  function commonWaveSeconds(a,b) {
+    return Math.min(2 / Math.min(a,b), 8 / Math.max(a,b));
+  }
+
   function inductionScenario() {
     return {
       timeRelevant: true,
+      compareFocus: () => "最大起電力",
+      shareScale(a,b) {
+        a.limit=b.limit=Math.max(a.limit,b.limit);
+        a.seconds=b.seconds=commonWaveSeconds(a.frequency,b.frequency);
+      },
       title: "電磁誘導と発電機",
       subtitle: "磁束の時間変化、誘導起電力、レンツの法則",
       lead: "回転コイルの磁束と誘導起電力を同じ時刻で追い、変化率が最大のとき起電力が最大になることを確認します。",
@@ -309,7 +320,9 @@
         const flux = s.turns * s.field * area * Math.cos(omega * t);
         const emf = s.turns * s.field * area * omega * Math.sin(omega * t);
         const max = s.turns * s.field * area * omega;
-        return { flux, emf, max, omega, metrics: [
+        // Leave room above the default peak for a doubling of turns on the main graph.
+        const visual={limit:Math.max(8,2**Math.ceil(Math.log2(max*1.05))),seconds:2/s.frequency,frequency:s.frequency};
+        return { flux, emf, max, omega, visual, metrics: [
           metric("鎖交磁束 NΦ", `${fmt(flux)} Wb`), metric("誘導起電力 e", `${fmt(emf)} V`),
           metric("最大起電力", `${fmt(max)} V`), metric("角速度 ω", `${fmt(omega)} rad/s`)
         ] };
@@ -336,18 +349,21 @@
         arrow(ctx,cx-fieldLength,fieldY,cx+fieldLength,fieldY,"#2364aa",3);
         label(ctx,"B",cx+fieldLength+9,fieldY,"#2364aa",12,"center");
         const left = split + 50, top = 80, pw = w - left - 35, ph = h - 150;
-        axes(ctx,left,top,pw,ph,"2周期","e");
-        const axisMax=2**Math.ceil(Math.log2(Math.max(2,r.max)));
-        label(ctx,"縦軸 ±"+fmt(axisMax)+" V",left,top-26,"#475467",11);
+        const {limit:axisMax,seconds}=r.visual;
+        const start=Math.floor(t/seconds)*seconds;
+        axes(ctx,left,top,pw,ph,fmt(start+seconds)+" s","e");
+        label(ctx,fmt(start)+" s",left,top+ph+18,"#667085",11);
+        label(ctx,"縦軸 ±"+fmt(axisMax)+" V",left,top-26,"#475467",13);
         ctx.strokeStyle="#94a3b8";ctx.beginPath();ctx.moveTo(left,top+ph/2);ctx.lineTo(left+pw,top+ph/2);ctx.stroke();
         const pts = [];
-        for (let i = 0; i <= 160; i++) {
-          const phase = i / 160 * TAU * 2;
-          pts.push([left + i / 160 * pw, top + ph / 2 - Math.sin(phase) * ph * .5*r.max/axisMax]);
+        for (let i = 0; i <= 320; i++) {
+          const phase = r.omega*(start+seconds*i/320);
+          pts.push([left + i / 320 * pw, top + ph / 2 - Math.sin(phase) * ph * .5*r.max/axisMax]);
         }
         plot(ctx, pts, "#7c3aed", 3);
-        const markerX = left + ((s.frequency * t) % 2) / 2 * pw;
+        const markerX = left + (t-start)/seconds*pw;
         ctx.strokeStyle = "#dc4c45"; ctx.beginPath(); ctx.moveTo(markerX, top); ctx.lineTo(markerX, top + ph); ctx.stroke();
+        dot(ctx,markerX,top+ph/2-ph*.5*r.emf/axisMax,5,"#dc4c45");
         label(ctx, "紫はコイル面の法線", cx, h - 40, "#344054", 14, "center");
       }
     };
@@ -355,6 +371,12 @@
 
   function acScenario() {
     return {
+      compareFocus: () => "実効電流 I",
+      shareScale(a,b) {
+        a.ohms=b.ohms=Math.max(a.ohms,b.ohms);
+        a.amps=b.amps=Math.max(a.amps,b.amps);
+        a.seconds=b.seconds=commonWaveSeconds(a.frequency,b.frequency);
+      },
       title: "交流回路と共振",
       subtitle: "RLC直列回路のリアクタンス、位相、電流",
       lead: "周波数を変えてコイルとコンデンサーのリアクタンスを比較し、共振で電流が最大になることを調べます。",
@@ -374,7 +396,8 @@
         const current = s.voltage / z;
         const phase = Math.atan2(xl - xc, s.resistance);
         const resonance = 1 / (TAU * Math.sqrt(L * C));
-        return { xl, xc, z, current, phase, resonance, metrics: [
+        const visual={ohms:Math.max(s.resistance,xl,xc,z),amps:Math.max(2,2**Math.ceil(Math.log2(current*1.12))),seconds:2/s.frequency,frequency:s.frequency};
+        return { xl, xc, z, current, phase, resonance, visual, metrics: [
           metric("コイル Xᴸ", `${fmt(xl)} Ω`), metric("コンデンサー Xᶜ", `${fmt(xc)} Ω`),
           metric("インピーダンス Z", `${fmt(z)} Ω`), metric("実効電流 I", `${fmt(current)} A`),
           metric("位相差", `${fmt(phase * 180 / Math.PI, 1)}°`), metric("共振周波数", `${fmt(resonance)} Hz`)
@@ -383,7 +406,8 @@
       draw(ctx, w, h, s, t, r) {
         clearStage(ctx, w, h, "#fbfdff");
         const cx = w * .28, cy = h * .5, scale = Math.min(120, w * .17);
-        const unit=scale/Math.max(s.resistance,r.xl,r.xc,r.z);
+        const {ohms,amps,seconds}=r.visual;
+        const unit=scale/ohms;
         const dx=unit*s.resistance, dy=unit*(r.xc-r.xl);
         arrow(ctx,cx,cy,cx+dx,cy,"#344054",2);
         arrow(ctx,cx,cy,cx,cy-unit*r.xl,"#dc4c45",2);
@@ -392,15 +416,18 @@
         label(ctx,"R",cx+dx+5,cy+12);label(ctx,"Xᴸ",cx-8,cy-unit*r.xl-10,"#dc4c45");
         label(ctx,"Xᶜ",cx-8,cy+unit*r.xc+12,"#2f6fbd");label(ctx,"Z",cx+dx+5,cy+dy-9,"#7c3aed");
         const left = w * .53, top = 80, pw = w * .42, ph = h - 150;
-        axes(ctx, left, top, pw, ph, "t", "V, I");
+        axes(ctx, left, top, pw, ph, fmt(1000*seconds,2)+" ms", "V, I");
+        ctx.strokeStyle="#94a3b8";ctx.beginPath();ctx.moveTo(left,top+ph/2);ctx.lineTo(left+pw,top+ph/2);ctx.stroke();
         const vPts = [], iPts = [];
-        for (let i = 0; i <= 180; i++) {
-          const phase = i / 180 * TAU * 2;
-          vPts.push([left + i / 180 * pw, top + ph / 2 - Math.sin(phase) * ph * .4 * s.voltage/120]);
-          iPts.push([left + i / 180 * pw, top + ph / 2 - Math.sin(phase - r.phase) * ph * .4*r.current/(r.current+1)]);
+        for (let i = 0; i <= 320; i++) {
+          const phase = i / 320 * TAU * s.frequency * seconds;
+          vPts.push([left + i / 320 * pw, top + ph / 2 - Math.sin(phase) * ph * .5*Math.SQRT2*s.voltage/180]);
+          iPts.push([left + i / 320 * pw, top + ph / 2 - Math.sin(phase - r.phase) * ph * .5*r.current/amps]);
         }
-        plot(ctx, vPts, "#dc4c45", 2.5); plot(ctx, iPts, "#2364aa", 2.5);
-        label(ctx, "電圧 ±170 V", left, top - 27, "#dc4c45", 12); label(ctx, "電流 ±"+fmt(Math.SQRT2*(r.current+1),1)+" A", left, top - 10, "#2364aa", 12);
+        plot(ctx, vPts, "#dc4c45", 3);
+        ctx.save();ctx.setLineDash([9,4]);plot(ctx, iPts, "#2364aa", 3);ctx.restore();
+        label(ctx, "電圧 ±180 V", left, top - 30, "#b42318", 13);
+        label(ctx, "電流 ±"+fmt(Math.SQRT2*amps)+" A", left, top - 12, "#175aac", 13);
       }
     };
   }
@@ -430,31 +457,41 @@
       },
       draw(ctx, w, h, s, t, r) {
         clearStage(ctx, w, h, "#fbfdff");
-        const plateX = w * .48;
-        ctx.fillStyle = "#7b8794"; ctx.fillRect(plateX, 80, 28, h - 160);
-        label(ctx, "金属", plateX + 14, h - 55, "#344054", 13, "center");
+        const plateX = w * .42;
+        const gh = h*.31, gy = h-46, top=gy-gh, gx=plateX+48, gw=w-gx-24;
+        ctx.fillStyle = "#7b8794"; ctx.fillRect(plateX, 80, 22, h - 160);
+        label(ctx, "金属", plateX + 11, h - 55, "#344054", 13, "center");
         for (let i = 0; i < 9; i++) {
           const y = 105 + i * (h - 210) / 8;
-          arrow(ctx, 65, y - 24 * Math.sin(t * 2 + i), plateX - 12, y, wavelengthColor(r.wavelength), 2);
+          arrow(ctx, 24, y - 20 * Math.sin(t * 2 + i), plateX - 12, y, wavelengthColor(r.wavelength), 1+s.intensity*.025);
         }
         if (r.emitted) {
           const count = Math.round(s.intensity / 15);
           for (let i = 0; i < count; i++) {
             const phase = (t * (.25 + r.kinetic * .1) + i / count) % 1;
-            const x = plateX + 28 + phase * (w - plateX - 80);
-            const y = 115 + (i % 6) * (h - 230) / 5 + Math.sin(phase * TAU + i) * 18;
+            const x = plateX + 32 + phase * (w - plateX - 60);
+            const y = 76 + (i % 6)*Math.max(0,top-126)/5 + Math.sin(phase * TAU + i)*8;
             dot(ctx, x, y, 5, "#2f6fbd");
           }
         }
-        const gx = 55, gy = h - 100, gw = w * .33, gh = 180;
-        axes(ctx, gx, gy - gh, gw, gh, "f", "Kmax");
-        const x0 = gx + clamp((r.threshold - 3) / 9, 0, 1) * gw;
-        ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(x0, gy); ctx.lineTo(gx + gw, gy - gh * .82); ctx.stroke();
-        const px = gx + clamp((s.frequency - 3) / 9, 0, 1) * gw;
-        const py = gy - clamp(r.kinetic / 3, 0, 1) * gh * .75;
-        dot(ctx, px, py, 7, "#dc4c45");
-        label(ctx, r.emitted ? "電子が放出される" : "限界振動数未満", w * .72, 50, r.emitted ? "#087f5b" : "#c2413b", 16, "center");
+        axes(ctx,gx,top,gw,gh,"","");
+        label(ctx,"最大運動エネルギー (eV)",gx-18,top-14,"#344054",w<440?10:13);
+        label(ctx,"4",gx-8,top+4,"#344054",12,"right");
+        label(ctx,"0",gx-8,gy+3,"#344054",12,"right");
+        label(ctx,"3",gx,gy+14,"#344054",12,"center");
+        label(ctx,"12",gx+gw,gy+14,"#344054",12,"center");
+        label(ctx,"振動数 (×10¹⁴ Hz)",gx+gw*.5,gy+33,"#344054",12,"center");
+        const plotX=f=>gx+(f-3)*gw/9, plotY=e=>gy-e*gh/4;
+        if (r.threshold<=12) {
+          const endEnergy=PLANCK*12e14/E_CHARGE-s.work;
+          ctx.strokeStyle="#7c3aed";ctx.lineWidth=3;
+          ctx.beginPath();ctx.moveTo(plotX(r.threshold),gy);ctx.lineTo(plotX(12),plotY(endEnergy));ctx.stroke();
+        }
+        const px=plotX(s.frequency);
+        ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle="#b42318";ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(px,top);ctx.lineTo(px,gy);ctx.stroke();ctx.restore();
+        if(r.emitted)dot(ctx,px,plotY(r.kinetic),6,"#dc4c45");
+        label(ctx,r.emitted?"電子が放出される":"限界振動数未満",w*.73,44,r.emitted?"#087f5b":"#c2413b",w<440?14:16,"center");
       }
     };
   }
@@ -517,6 +554,8 @@
   function radioactiveScenario() {
     return {
       timeRelevant: true,
+      compareFocus:()=> "残存核数",
+      shareScale(a,b) {a.seconds=b.seconds=Math.max(a.seconds,b.seconds);},
       title: "放射性崩壊と半減期",
       subtitle: "指数関数的減少、残存核数、放射能",
       lead: "初期核数、半減期、経過時間を変え、確率的崩壊の集団平均が指数関数になることを確認します。",
@@ -532,7 +571,8 @@
         const lambda = Math.log(2) / s.halfLife;
         const remaining = s.initial * Math.exp(-lambda * shownTime);
         const activity = lambda * remaining;
-        return { shownTime, remaining, activity, lambda, metrics: [
+        const visual={seconds:Math.max(s.elapsed+s.halfLife*4,shownTime)};
+        return { shownTime, remaining, activity, lambda, visual, metrics: [
           metric("表示時刻", `${fmt(shownTime)} s`), metric("残存核数", `${fmt(remaining, 1)} 個`),
           metric("残存割合", `${fmt(remaining / s.initial * 100, 1)} %`),
           metric("放射能 A", `${fmt(activity)} Bq`), metric("崩壊定数 λ", `${fmt(lambda)} s⁻¹`)
@@ -541,8 +581,10 @@
       draw(ctx, w, h, s, t, r) {
         clearStage(ctx, w, h);
         const left = 55, top = 55, pw = w * .58, ph = h - 120;
-        axes(ctx, left, top, pw, ph, "t", "N/N₀");
-        const maxT = Math.max(s.elapsed+s.halfLife*4, r.shownTime);
+        const maxT = r.visual.seconds;
+        axes(ctx, left, top, pw, ph, fmt(maxT)+" s", "N/N₀");
+        label(ctx,"0",left,top+ph+18,"#475467",12);
+        label(ctx,"経過時間 "+fmt(r.shownTime,2)+" s",left,top-18,"#344054",14);
         const pts = [];
         for (let i = 0; i <= 160; i++) {
           const tt = i / 160 * maxT;
@@ -551,6 +593,8 @@
         plot(ctx, pts, "#2364aa", 3);
         const mx = left + clamp(r.shownTime / maxT, 0, 1) * pw;
         const my = top + ph - clamp(r.remaining / s.initial, 0, 1) * ph;
+        ctx.save();ctx.strokeStyle="#b42318";ctx.lineWidth=1.6;ctx.setLineDash([5,5]);
+        ctx.beginPath();ctx.moveTo(mx,top);ctx.lineTo(mx,top+ph);ctx.stroke();ctx.restore();
         dot(ctx, mx, my, 7, "#dc4c45");
         const gridX = w * .69, gridY = 80, cols = 10;
         const count = Math.ceil(s.initial/10), visible = Math.round(r.remaining/10);
@@ -1418,7 +1462,14 @@
         playButton.textContent = running ? "一時停止" : "再生";
         status.textContent = running ? "再生中" : "停止中";
       });
-      root.querySelector('[data-action="step"]').addEventListener("click", () => { running = false; physicsTime += .2; playButton.textContent = "再生"; status.textContent = `時刻 ${fmt(physicsTime)} s`; render(); });
+      root.querySelector('[data-action="step"]').addEventListener("click", () => {
+        running = false;
+        physicsTime += .2;
+        playButton.textContent = "再生";
+        const shownTime = scenarioId==="radioactive-decay" ? state.elapsed+physicsTime : physicsTime;
+        status.textContent = `時刻 ${fmt(shownTime)} s`;
+        render();
+      });
     }
     root.querySelector('[data-action="reset"]').addEventListener("click", reset);
 
@@ -1438,9 +1489,9 @@
       const displayTime = timeRelevant ? physicsTime : visualTime;
       const result = scenario.calc(state, displayTime);
       const size = fitCanvas();
-      scenario.draw(ctx, size.width, size.height, state, displayTime, result);
       window.PhysicsSimShell.updateReadouts(readouts, result.metrics);
       compareConditions(result,displayTime,size.width,size.height,scenario.draw);
+      scenario.draw(ctx, size.width, size.height, state, displayTime, result);
     }
 
     function animate(now) {
