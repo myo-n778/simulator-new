@@ -13,7 +13,8 @@ const versions = courses.flatMap((x) => [
   ...(x.reRoute ? [{ ...x, route: x.reRoute, key: x.id + "-re" }] : []),
 ]);
 for (const [id, title, category, url] of ctx.window.physics3DTopics)
-  if (!url) versions.push({ key: id + "-3d", id, title, category, route: "./3d/index.html#" + id });
+  if (!courses.find((x) => x.id === id)?.standalone3D)
+    versions.push({ key: id + "-3d", id, title, category, route: url ? "./3d/" + url : "./3d/index.html#" + id });
 for (const route of [
   "double-spring/ver0.01.html",
   "loop-coaster/coaster1.00.html",

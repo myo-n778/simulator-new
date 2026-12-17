@@ -122,7 +122,8 @@ async function verify() {
     assert(await p.locator("#search").evaluate((e) => e === document.activeElement));
     await p.locator("#version").selectOption("3d");
     out.three = await count();
-    assert.equal(out.three, 8);
+    assert.equal(out.three, 9);
+    assert.equal(await p.locator('[data-simulator-id="gauss-law"] .variants a').count(), 2);
     await p.locator("#version").selectOption("original");
     assert(!(await byId("momentum").locator(".lesson").getAttribute("href")).includes("Remake"));
     await p.locator("#version").selectOption("re");

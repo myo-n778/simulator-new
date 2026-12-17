@@ -88,7 +88,7 @@
     "newton-rings": "ニュートン環 干渉縞",
     "coulomb-force": "静電気実験 静電気力 せいでんき クーロン力 反発 引き合う 引きつける 斥力 逆二乗",
     "electric-field-lines": "静電気実験 電界 でんば ベクトル 合成 電場の向き 電気力線 双極子",
-    "gauss-law": "静電気実験 ガウスの法則 ガウス面 がうす 電界 面密度 線密度 点電荷 線電荷 面電荷",
+    "gauss-law": "静電気実験 ガウスの法則 ガウス面 がうす 電界 面密度 線密度 点電荷 線電荷 面電荷 電気力線 電束 球面 円筒 閉曲面",
     "electric-potential-work": "静電気実験 静電ポテンシャル 電位差 電圧 等電位面 仕事 保存力",
     "parallel-plate-capacitor": "静電気実験 コンデンサ コンデンサー キャパシタ 静電容量 誘電分極 誘電率 コンデンサーのエネルギー",
     "leaf-electroscope": "静電気実験 はくけんでんき 箔検電器 泊検電器 金箔 銀箔 アース 指 静電誘導 誘導帯電 帯電棒",
@@ -143,13 +143,16 @@
   async function load() {
     const response = await fetch(new URL("data/simulators.json", base), { cache: "no-cache" });
     if (!response.ok) throw new Error("教材情報を取得できませんでした");
-    const in3D = new Set((window.physics3DTopics || []).map(([id]) => id));
+    const in3D = new Map((window.physics3DTopics || []).map(([id, , , path]) => [id, path]));
     return (await response.json()).map((item) => {
       const routes = {};
       if (!item.standalone3D) routes.original = item.route;
       if (item.reRoute) routes.re = item.reRoute;
       if (item.standalone3D) routes["3d"] = item.route;
-      else if (in3D.has(item.id)) routes["3d"] = "./3d/#" + item.id;
+      else if (in3D.has(item.id)) {
+        const path = in3D.get(item.id);
+        routes["3d"] = path ? new URL(path, new URL("./3d/", base)).href : "./3d/#" + item.id;
+      }
       for (const [key, route] of Object.entries(routes)) {
         const url = new URL(route, base);
         if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname))

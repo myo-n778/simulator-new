@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja" data-electro="gauss-law-3d">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ガウスの法則 3D｜物理シミュレーター</title>
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../../3d/topics.js"></script>
+  <script defer src="../../assets/catalog-data.js"></script>
+  <script defer src="../../assets/electrostatics-model.js"></script>
+  <script defer src="geometry.js"></script>
+  <script defer src="draw.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="bar">
+      <a data-catalog-back="gauss-law" href="../../index.html" class="back">一覧へ</a>
+      <h1>ガウスの法則 <span>3D</span></h1>
+      <a class="original" href="../gauss-law/index.html">2D版へ</a>
+    </div>
+  </header>
+  <main>
+    <div class="lab">
+      <section class="visual" aria-label="ガウス面と電気力線">
+        <figure id="stage">
+          <figcaption>
+            <h2 id="surfaceTitle">球形のガウス面</h2>
+            <div class="camera" role="group" aria-label="視点">
+              <button data-camera="oblique" aria-pressed="true">斜め</button>
+              <button data-camera="front" aria-pressed="false">正面</button>
+              <button data-camera="above" aria-pressed="false">真上</button>
+              <button data-camera="below" aria-pressed="false">真下</button>
+            </div>
+            <button id="expand" class="iconbtn" aria-label="図を拡大" title="図を拡大">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></svg>
+            </button>
+          </figcaption>
+          <div id="viewport">
+            <canvas id="world" tabindex="0" aria-label="立体図。ドラッグか矢印キーで回転。交点を押して電気力線を選択" aria-describedby="reading use"></canvas>
+            <div id="legend" aria-hidden="true">
+              <span id="keySurface"><i></i>ガウス面</span>
+              <span id="keyLines"><i></i>電気力線</span>
+              <span id="keyHits"><i></i>交点</span>
+              <span id="keyNormal" hidden><i></i>外向き法線</span>
+            </div>
+          </div>
+          <div class="tools">
+            <button id="orbit" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16c-6 0-10-2.1-10-5s4-5 10-5 10 2.1 10 5c0 2-1.8 3.5-4.6 4.3M8.4 12.4 12 16l-3.6 3.6"/></svg>
+              <span>自動回転</span>
+            </button>
+            <button id="pan" aria-pressed="false" title="ドラッグで図を移動">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18M6 9l-3 3 3 3M9 6l3-3 3 3M9 18l3 3 3-3M18 9l3 3-3 3"/></svg>移動
+            </button>
+            <span id="use">ドラッグで回転・交点を押して選択</span>
+            <div class="zoom">
+              <button id="smaller" aria-label="縮小">−</button>
+              <button id="fit" title="全体が入る倍率に戻す" aria-label="倍率と位置を戻す">100%</button>
+              <button id="larger" aria-label="拡大">＋</button>
+            </div>
+          </div>
+        </figure>
+        <p id="reading" role="status"></p>
+        <div id="metrics">
+          <div><span id="fieldName">距離 r での電場 E</span><strong id="electric"></strong></div>
+          <div><span>内部の電荷</span><strong id="inside"></strong></div>
+          <div><span>全体の電束 Φ</span><strong id="flux"></strong></div>
+        </div>
+      </section>
+      <aside id="controls" aria-label="条件を変える">
+        <div class="panel-title">
+          <h2>電荷の分布</h2>
+          <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 1 6"/></svg>初期化</button>
+        </div>
+        <div class="choice shapes" role="group" data-key="shape" aria-label="電荷の分布">
+          <button data-shape="point" aria-pressed="true">
+            <svg viewBox="0 0 28 25" aria-hidden="true"><circle cx="14" cy="12.5" r="5" fill="currentColor"/><circle cx="14" cy="12.5" r="10.6" stroke-dasharray="2 3"/></svg>点電荷
+          </button>
+          <button data-shape="line" aria-pressed="false">
+            <svg viewBox="0 0 28 25" aria-hidden="true"><path d="M14 2v21" stroke-width="4"/><ellipse cx="14" cy="12.5" rx="11.2" ry="4.5" stroke-dasharray="2 3"/></svg>線電荷
+          </button>
+          <button data-shape="sheet" aria-pressed="false">
+            <svg viewBox="0 0 28 25" aria-hidden="true"><path d="m2 14 15-8 9 5-15 8z" fill="currentColor" fill-opacity=".17"/><path d="m7 11 9 5m-4-7 9 5M6.5 16.5l15-8" stroke-width="1.2"/></svg>面電荷
+          </button>
+        </div>
+        <div class="field">
+          <label for="r" id="distanceLabel">球の半径 r</label><output for="r" id="distance"></output>
+          <input type="range" id="r" min="10" max="60" step="1" value="20">
+        </div>
+        <div class="field" id="lengthRow" hidden>
+          <label for="length">円筒の長さ ℓ</label><output for="length" id="heightValue"></output>
+          <input type="range" id="length" min="20" max="100" step="5" value="50">
+        </div>
+        <div class="field" id="areaRow" hidden>
+          <label for="area">底面1枚の面積 S</label><output for="area" id="areaValue"></output>
+          <input type="range" id="area" min="5" max="50" step="5" value="20">
+        </div>
+        <div class="field">
+          <label for="density" id="chargeLabel">電荷 Q</label><output for="density" id="value"></output>
+          <input type="range" id="density" min="-6" max="6" step="1" value="3">
+        </div>
+        <div class="shortcuts">
+          <button id="double">距離を2倍に</button>
+          <button id="flip">正負を反転</button>
+        </div>
+        <section class="inspect" aria-label="各面の電束">
+          <div class="panel-title">
+            <h2>面を調べる</h2>
+            <small>電束（N·m²/C）</small>
+          </div>
+          <div class="choice parts" role="group" data-key="part" aria-label="調べる面">
+            <button data-face="all" aria-pressed="true"><span>全体</span><b></b></button>
+            <button data-face="sphere"><span>球面</span><b></b></button>
+            <button data-face="side" hidden><span>側面</span><b></b></button>
+            <button data-face="top" hidden><span>上面</span><b></b></button>
+            <button data-face="bottom" hidden><span>下面</span><b></b></button>
+          </div>
+          <div class="follow">
+            <button id="follow" aria-pressed="false">1本を追う</button>
+            <button id="next" hidden>次の交点</button>
+          </div>
+          <div id="tracking" class="field" hidden>
+            <label for="position">線上の観察位置</label><output id="where" for="position">交点</output>
+            <input id="position" type="range" min="0" max="100" value="50" step="1">
+            <div class="marks"><button id="startOfRay">内側</button><button id="atHit">交点</button><button id="endOfRay">外側</button></div>
+          </div>
+          <p id="explain"></p>
+        </section>
+        <div class="visibility" role="group" aria-labelledby="displayTitle">
+          <h3 id="displayTitle">図に表示するもの</h3>
+          <label><input id="surface" type="checkbox" checked>ガウス面</label>
+          <label><input id="lines" type="checkbox" checked>電気力線</label>
+          <label><input id="hits" type="checkbox" checked>交点</label>
+          <label><input id="normal" type="checkbox">外向き法線</label>
+          <label id="outsideRow" hidden><input id="outside" type="checkbox">面を貫かない電気力線も描く</label>
+        </div>
+      </aside>
+    </div>
+    <section class="guide">
+      <h2>ガウスの法則　<span>∮ E · dS = Q<sub>内</sub> / ε₀</span></h2>
+      <p id="formula"></p>
+      <p id="effect"></p>
+      <details>
+        <summary>図の読み方と計算の前提</summary>
+        <p>水色の面は計算のために置く仮想の閉曲面です。向きを示す矢印は電場の向きです。電気力線は代表例を抜き出したもので、本数や長さを数えて電束を求めることはできません。奥の線を薄く描き、交点に白い印を付けています。線電荷と面電荷では、ガウス面の外を通る線も表示できます。円筒より外にある電荷から出る線や、そこに向かう線には交点がありません。</p>
+        <p>「1本を追う」では、スライダーを右へ動かすと、黄色い輪が電場の向きに沿って移ります。輪は観察位置を示す記号です。電荷と電場は静止しています。</p>
+        <p>面の外向きの単位法線を n とすると、電場の垂直成分は Eₙ = E · n です。外へ貫くと正、内へ貫くと負、面と平行なら 0 です。この教材では真空中の電場の面積分を電束 Φ と呼びます。</p>
+        <p>点電荷は球の中心にあります。線電荷は無限に長く、面電荷は無限に広い非導体の薄い面にあり、いずれも一様です。図ではその一部だけを示します。理想化した電荷の位置での電場は計算しません。</p>
+        <p>図は正投影です。記号 ⊙ は手前向き、⊗ は奥向きです。面電荷を真上・真下から見ると、上面と下面が重なります。全体表示では手前の面の向きを示します。図の大きさに合わせて縮尺が変わるので、長さは目盛りを基準に見比べてください。上下左右の矢印キーでも回転できます。2本指で拡大・移動、Esc キーで拡大表示を閉じます。</p>
+        <p><a href="https://phys.libretexts.org/Bookshelves/University_Physics/University_Physics_%28OpenStax%29/University_Physics_II_-_Thermodynamics_Electricity_and_Magnetism_%28OpenStax%29/06%3A_Gauss%27s_Law/6.04%3A_Applying_Gausss_Law" target="_blank" rel="noopener noreferrer">参考　OpenStax「ガウスの法則の応用」（英語）</a></p>
+      </details>
+    </section>
+    <noscript>立体図の操作にはJavaScriptを有効にしてください。</noscript>
+  </main>
+</body>
+</html>

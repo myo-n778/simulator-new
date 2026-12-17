@@ -6,5 +6,6 @@ window.physics3DTopics = [
   ["magnetic-field-current", "直線電流の磁場", "電磁気"],
   ["polarization", "偏光", "波動"],
   ["xray-bragg", "ブラッグ反射", "原子"],
+  ["gauss-law", "ガウスの法則と電場", "電磁気", "../simulators/gauss-law-3d/"],
   ["coil-ring-induction", "円形コイルと金属リングの電磁誘導", "電磁気", "../simulators/coil-ring-induction/"]
 ];

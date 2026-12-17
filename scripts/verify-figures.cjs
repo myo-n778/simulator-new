@@ -82,11 +82,11 @@ async function main() {
     out.cg = checks.length;
     await page.evaluate(() => scrollTo(0, 0));
     await el("#version").selectOption("3d");
-    assert.equal(await count(), 8);
+    assert.equal(await count(), 9);
     await toggle("line");
-    assert.equal(await el("canvas.preview").count(), 8);
+    assert.equal(await el("canvas.preview").count(), 9);
     await toggle("cg");
-    assert.equal(await count(), 8);
+    assert.equal(await count(), 9);
     await el("#version").selectOption("re");
     await el("#search").fill("ベータ線 アルミ板");
     assert.equal(await count(), 1);
@@ -164,7 +164,7 @@ async function main() {
     Object.assign(out, {
       distinct: true,
       linksPreserved: true,
-      three: 8,
+      three: 9,
       search: true,
       favorites: true,
       storage: true,
