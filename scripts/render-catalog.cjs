@@ -2,13 +2,16 @@
 // node scripts/render-catalog.cjs [id ...]  (no arguments renders the entire catalog)
 "use strict";
 const { launch, root, courses, path, fs } = require("./lesson-checks.cjs");
-const selected = process.argv.slice(2);
+const args = process.argv.slice(2);
+const selected = args[0] === "--experiments" ? courses.filter(c => c.labId).map(c => c.id) : args;
+const experimental = path.join(root,"simulators","experiments","cg");
 const ids = courses.map((c) => c.id);
 for (const id of selected) if (!ids.includes(id)) throw Error("Unknown lesson " + id);
 const target = path.join(root, "assets", "cg");
 
 async function main() {
   fs.mkdirSync(target, { recursive: true });
+  fs.mkdirSync(experimental, { recursive: true });
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -20,7 +23,16 @@ async function main() {
     });
     await page.addScriptTag({ path: path.join(root, "assets/vendor/three-0.149.0.min.js") });
     await page.addScriptTag({ path: path.join(root, "simulators/coil-ring-induction/field.js") });
-    await page.addScriptTag({ path: path.join(__dirname, "preview-scenes.cjs") });
+    // Share the studio's mesh constructors. The original scenes stay unchanged.
+    const original = fs.readFileSync(path.join(__dirname,"preview-scenes.cjs"),"utf8");
+    const pivot = "  switch (id) {";
+    if (!original.includes(pivot)) throw Error("Missing studio scene dispatch");
+    const laboratory = require("./experiments/scenes.cjs").toString();
+    const extra = `  if (id.startsWith("exp-")) return (${laboratory})(id.slice(4).toUpperCase(),T,
+      {group,eye,space,mat,glass,shine,mesh,box,ball,rod,curve,tube,ring,arrow,dash,rotate,coil,platform,
+       trolley,tracks,section,rail,wave,atom,pulse,wire,pulley,bob,cell,resistor,plates,inductor,
+       blue,orange,gold,red,teal,cyan,purple,copper,iron,ink,silver,chalk,rubber});\n`;
+    await page.addScriptTag({content: original.replace(pivot, () => extra + pivot)});
     await page.evaluate(() => {
       const T = window.THREE,
         width = 640,
@@ -172,7 +184,7 @@ async function main() {
     for (const id of selected.length ? selected : ids) {
       const image = Buffer.from(await page.evaluate((id) => window.previewRender(id), id), "base64");
       if (image.length < 1600) throw Error("Unexpectedly small image " + id);
-      fs.writeFileSync(path.join(target, id + ".webp"), image);
+      fs.writeFileSync(path.join(id.startsWith("exp-") ? experimental : target, id + ".webp"), image);
       total += image.length;
       if (++count % 10 === 0) console.log(count, id);
     }

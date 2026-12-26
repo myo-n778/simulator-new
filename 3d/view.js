@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const byId=id=>document.getElementById(id), canvas=byId("world"), ctx=canvas.getContext("2d");
-  const topics=window.physics3DTopics, scenes=window.physics3DScenes, tau=2*Math.PI;
+  const topics=window.physics3DTopics.concat(window.physics3DExperiments||[]), scenes=window.physics3DScenes, tau=2*Math.PI;
   const cameras={oblique:[-.43,.40],front:[0,0],above:[0,Math.PI/2],side:[Math.PI/2,0]};
   let yaw,pitch,zoom,activeCamera,scene,state,time,playing=false,frame=0,last=0,pointer=null;
   const readings=[];
@@ -107,7 +107,11 @@
   function load(){
     const requested=location.hash.slice(1);
     const [id,name,cat,standalone]=topics.find(([key])=>key===requested)||topics[0];
-    if(standalone){location.replace(standalone);return;}
+    if(standalone){
+      const url=new URL(standalone,location.href);
+      if(url.protocol==="file:"&&url.pathname.endsWith("/"))url.pathname+="index.html";
+      location.replace(url.href);return;
+    }
     stop();scene=scenes[id];choice.value=id;state={};readings.length=0;
     byId("controls").replaceChildren();byId("metrics").replaceChildren();byId("legend").replaceChildren();
     byId("title").textContent=name;document.title=name+"｜物理シミュレーター 3D版";

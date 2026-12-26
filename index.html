@@ -18,7 +18,7 @@
   <a class="skip" href="#results">教材一覧へ移動</a>
   <header>
     <div class="shell top">
-      <a class="brand" href="./" aria-label="物理シミュレーターのトップ">
+      <a class="brand" href="./index.html" aria-label="物理シミュレーターのトップ">
         <svg width="60" height="38" viewBox="0 0 64 40" aria-hidden="true">
           <path fill="none" stroke="currentColor" stroke-width="2.2" d="M25 30C-5 37 -6 23 30 11S72 9 46 23"/>
           <circle cx="34" cy="28" r="7.5" fill="currentColor"/>
@@ -27,6 +27,7 @@
       </a>
       <nav id="collections" aria-label="教材の一覧">
         <button data-tab="all" aria-pressed="true">すべて</button>
+        <button data-tab="labs">実験室<span class="lab-count">134</span></button>
         <button data-tab="favorites" data-icon="heart">お気に入り</button>
         <button data-tab="recent" data-icon="clock">最近見た</button>
       </nav>
@@ -37,9 +38,10 @@
       <div>
         <h1>教材を探す</h1>
         <label class="searchbox" data-icon="search">
-          <input type="search" id="search" aria-label="キーワードで検索" placeholder="例　振り子、ドップラー効果" maxlength="100" autocomplete="off" enterkeyhint="search">
+          <input type="search" id="search" aria-label="キーワードで検索" placeholder="教材名・器具・番号で検索　例　音叉、E02" maxlength="100" autocomplete="off" enterkeyhint="search">
           <kbd>/</kbd>
         </label>
+        <button id="open-toc" data-icon="contents" aria-haspopup="dialog">単元別の目次</button>
       </div>
     </section>
     <nav id="subjects" aria-label="分野で絞り込む"></nav>
@@ -54,25 +56,57 @@
           <button type="button" data-figure="cg" aria-pressed="false" title="立体的なCGで見る">CG</button>
         </div>
         <div class="options">
-          <label>版
+          <label id="edition">版
             <select id="version" aria-label="表示する版">
               <option value="re">リメイク版を優先</option>
               <option value="original">元版を優先</option>
               <option value="3d">3D版のみ</option>
             </select>
           </label>
+          <label id="only-3d" hidden><input type="checkbox" id="lab-space">3D版のみ</label>
           <div id="layout" role="group" aria-label="並べ方">
             <button data-layout="grid" data-icon="grid" aria-label="カード表示" title="カード表示" aria-pressed="true"></button>
             <button data-layout="list" data-icon="list" aria-label="リスト表示" title="リスト表示" aria-pressed="false"></button>
           </div>
         </div>
       </div>
+      <div id="refine" hidden>
+        <label>単元<select id="unit" aria-label="単元で絞り込む"></select></label>
+        <label>種類<select id="kind" aria-label="教材の種類">
+          <option value="">すべて</option>
+          <option value="legacy">従来の教材</option>
+          <option value="new">新規実験</option>
+          <option value="extended">発展実験</option>
+        </select></label>
+        <label id="labFocus" hidden>実験の特徴<select id="focus-lab">
+          <option value="">すべて</option>
+          <option value="moving">時間を動かす</option>
+          <option value="fixed">時間操作なし</option>
+          <option value="direct">図を直接操作</option>
+          <option value="1">第1群</option>
+          <option value="2">第2群</option>
+          <option value="3">第3群</option>
+        </select></label>
+      </div>
       <div id="filters"></div>
       <div data-simulator-list><p role="status">教材を読み込んでいます。</p></div>
       <noscript>教材を開くには、JavaScriptを有効にしてください。</noscript>
     </section>
+    <button id="jump-toc" hidden data-icon="contents" aria-label="単元別の目次を開く" title="単元別の目次" aria-haspopup="dialog"></button>
     <button id="to-top" hidden data-icon="up" aria-label="検索欄へ戻る" title="検索欄へ戻る"></button>
   </main>
+  <dialog id="toc" aria-labelledby="toc-title">
+    <div class="toc-head"><h2 id="toc-title">単元別の目次</h2>
+      <select id="toc-unit" aria-label="目次の単元"></select>
+      <button id="toc-close">閉じる</button></div>
+    <nav id="toc-subjects" aria-label="目次の分野"></nav>
+    <div class="toc-tools">
+      <label class="searchbox" data-icon="search"><input type="search" id="toc-search" placeholder="例　自由落下、E02、霧箱" aria-label="目次から検索" maxlength="96"></label>
+      <label><input type="checkbox" id="toc-labs">実験室だけ</label>
+      <label><input type="checkbox" id="toc-space">3Dだけ</label>
+    </div>
+    <div id="toc-items" tabindex="0"></div>
+  </dialog>
   <footer class="shell">
     <span>お気に入りと履歴は、このサイトを開いたブラウザに保存されます。</span>
     <a href="./assets/vendor/third-party.html">使用ライブラリ</a>

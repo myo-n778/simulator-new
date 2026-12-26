@@ -153,7 +153,8 @@ async function navigation(p) {
   }
   await p.goto(new URL("#q=ガウス&version=3d",home).href);
   const card=p.locator('[data-simulator-id="gauss-law"]');
-  await card.waitFor();assert.equal(await p.locator(".sim-card").count(),1);
+  await card.waitFor();
+  assert.deepEqual((await p.locator(".sim-card").evaluateAll(nodes=>nodes.map(n=>n.dataset.simulatorId))).sort(),["exp-e09","exp-e10","gauss-law"]);
   await card.locator(".lesson").click();await ready(p);
   assert.equal(p.url(),route.href);
   await p.locator(".original").click();await ready(p);

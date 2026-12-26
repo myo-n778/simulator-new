@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d2133">
+<title>実験室｜物理シミュレーター</title>
+<link rel="icon" type="image/png" href="../../assets/favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+<link rel="stylesheet" href="lab.css">
+<script defer src="../../3d/topics.js"></script>
+<script defer src="../../assets/catalog-data.js"></script>
+<script defer src="catalog.js"></script>
+<script defer src="physics.js"></script>
+<script defer src="draw.js"></script>
+<script defer src="mechanics.js"></script>
+<script defer src="thermal.js"></script>
+<script defer src="waves.js"></script>
+<script defer src="electric.js"></script>
+<script defer src="atoms.js"></script>
+<script defer src="exercise.js"></script>
+<script defer src="bench.js"></script>
+</head>
+<body>
+<header>
+ <div class="wrap line top">
+   <a id="back" href="../../index.html">‹ 一覧へ</a>
+   <div class="identity"><span id="number"></span><h1 id="title">物理実験室</h1></div>
+   <nav class="line" aria-label="教材を選ぶ">
+     <a id="origin" hidden>元の教材</a>
+     <button id="fav" type="button" aria-label="お気に入りに追加">♡</button>
+     <button id="choose" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.25" cy="10.25" r="6.5"/><path d="M15 15l6 6"/></svg>教材を選ぶ</button>
+   </nav>
+ </div>
+</header>
+<main class="wrap" id="lab">
+  <div class="modes line">
+    <nav id="mode" aria-label="授業モード" class="line">
+      <button aria-pressed="true">観察</button><button>実験・記録</button><button>予想</button><button>入試演習</button>
+    </nav>
+    <div id="category"></div>
+  </div>
+  <div class="work">
+    <div id="station">
+      <article class="card" id="observation">
+        <div class="stagehead line"><h2 id="question">実験を準備しています</h2>
+          <div class="line">
+            <button id="save" title="今の図と測定値を保存して比較">図を比較</button>
+            <button id="full" title="全画面表示" aria-label="全画面表示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5m0 6v5h-5M9 20H4v-5"/></svg></button>
+          </div>
+        </div>
+        <div id="stage">
+          <div id="frozen" hidden><h3>変更前</h3><canvas id="still"></canvas><div id="was" class="stats"></div></div>
+          <div id="live"><h3 hidden>現在</h3><canvas id="scene" width="900" height="486" role="img">この教材では図の描画にCanvasを使います。</canvas></div>
+        </div>
+        <div id="changes" hidden aria-label="比較している条件"></div>
+        <div id="view" class="line">
+          <div id="camera" hidden class="line"><b>3D</b><button id="front">正面</button><button id="top">上</button><button id="side">横</button><button id="angle">斜め</button></div>
+          <span id="drag"></span>
+          <div class="zoom line"><button id="out" aria-label="縮小">−</button><button id="fit" title="大きさ・視点を戻す">自動</button><button id="in" aria-label="拡大">＋</button></div>
+        </div>
+        <div class="line" id="clock" hidden>
+          <div class="line"><button id="play" class="primary">再生</button><button id="rewind" aria-label="最初に戻す" title="最初に戻す">|◀</button><button id="step" title="コマ送り" aria-label="コマ送り">▷|</button></div>
+          <input type="range" min="0" max="1000" value="0" id="seek" aria-label="時刻を指定">
+          <output id="time" for="seek"></output>
+          <select id="speed" aria-label="再生速度"><option value=".125">⅛ 倍</option><option value=".25">¼ 倍</option><option value=".5">½ 倍</option><option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="4">4 倍</option></select>
+        </div>
+        <div id="metrics" class="stats" aria-label="測定値"></div>
+        <p id="status"></p>
+      </article>
+    </div>
+    <aside class="card" id="controls">
+      <section id="exercise" hidden>
+        <h2 id="taskTitle"></h2>
+        <p id="task"></p>
+        <div id="response"></div>
+        <p id="feedback" role="status"></p>
+      </section>
+      <div class="line head"><h2>条件を変える</h2><button id="reset">↺ 初期化</button></div>
+      <div id="inputs"></div>
+      <div id="buttons" class="choices"></div>
+      <section id="presets"><h3>試してみよう</h3><div class="choices" id="examples"></div></section>
+      <section id="display" class="line">
+       <label><input type="checkbox" id="read" checked>測定値</label>
+       <label><input type="checkbox" id="vec" checked>ベクトル</label>
+       <label><input type="checkbox" id="trace" checked>補助線</label>
+      </section>
+      <p id="guide"></p>
+    </aside>
+  </div>
+  <section id="log" hidden class="card">
+    <div class="line head"><h2>実験ノート</h2><div class="line"><button id="record" class="primary">測定を記録</button><button id="undo">1行戻す</button><button id="csv">CSV保存</button></div></div>
+    <p>条件を変えて記録すると、表とグラフで比較できます。記録はこのページを開いている間だけ残ります。</p>
+    <div class="notebook"><div id="table" tabindex="0"></div><div id="graph">
+      <div class="line"><label>横軸<select id="xvar"></select></label><label>縦軸<select id="yvar"></select></label></div>
+      <canvas id="points" width="1200" height="648" role="img" aria-label="記録した測定点"></canvas>
+      <p id="slope"></p>
+    </div></div>
+  </section>
+  <details class="card" id="details">
+    <summary>見方・原理とモデルの条件</summary>
+    <div><p id="see"></p><p id="formula"></p><p id="note"></p></div>
+  </details>
+  <nav id="related" class="card" aria-label="関連実験">
+    <div class="head line"><h2>あわせて試す</h2><button id="searchUnit">同じ単元を探す</button></div>
+    <div id="next"></div>
+  </nav>
+  <noscript>JavaScriptを有効にして開いてください。</noscript>
+</main>
+<dialog id="picker" aria-labelledby="pickerTitle">
+  <div class="head line"><h2 id="pickerTitle">教材を選ぶ</h2><button id="close">閉じる</button></div>
+  <input id="find" type="search" maxlength="96" placeholder="実験番号、器具、現象から探す" aria-label="教材を検索">
+  <div id="groups" class="line"></div>
+  <div class="line picker-actions"><p id="count" role="status"></p><button id="copyCode">番号をコピー</button><button id="copyURL">リンクをコピー</button></div>
+  <div id="matches"></div>
+</dialog>
+<div id="correct" hidden aria-hidden="true"></div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

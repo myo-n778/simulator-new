@@ -1,6 +1,16 @@
 (() => {
   "use strict";
   const base = new URL("../", document.currentScript.src);
+  // Legacy pages without an icon otherwise ask the origin for /favicon.ico.
+  // Use this catalogue's own location so the same page works below a subpath.
+  if (!document.querySelector('link[rel~="icon"]')) {
+    const icon = document.createElement("link");
+    icon.rel = "icon";
+    icon.type = "image/png";
+    icon.sizes = "32x32";
+    icon.href = new URL("assets/favicon-32.png", base).href;
+    document.head.append(icon);
+  }
   const fallback = new Map(),
     blocked = new Set();
 
@@ -49,6 +59,12 @@
       .replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 96))
       .replace(/振り?子/g, "ふりこ")
       .replace(/ばね|発条/g, "ばね")
+      .replace(/あるふぁ/g,"α").replace(/べーた(?=線|粒子|崩壊|壊変|$)/g,"β").replace(/がんま/g,"γ")
+      .replace(/しゃへい|遮へい/g,"遮蔽").replace(/えっくす線/g,"x線")
+      .replace(/定常波/g,"定在波").replace(/切り?換え|切り?替え/g,"切替")
+      .replace(/つなぎかえ|繋ぎ替え|繋ぎかえ/g,"つなぎ替え")
+      .replace(/天秤|てんびん/g,"天びん").replace(/歯車/g,"はぐるま")
+      .replace(/電界/g,"電場").replace(/磁界/g,"磁場")
       .replace(/跳ね返り|はね返り|跳ねかえり/g, "はねかえり")
       .replace(/つり合い|釣り合い|釣合い/g, "つりあい")
       .replace(/[\s・ー\-‐]/g, "");
@@ -140,11 +156,37 @@
   const subject = (item) =>
     ({ "力学・日常現象": "力学", 熱: "熱力学", "学習・受験": "その他" })[item.category] || item.category;
 
-  async function load() {
+  const local = base.protocol === "file:";
+  let reading;
+  function localURL(href) {
+    const url = new URL(href, base);
+    if (url.origin !== base.origin || url.protocol !== base.protocol || url.host !== base.host ||
+        !url.pathname.startsWith(base.pathname))
+      throw new Error("教材の経路が不正です");
+    if (local && url.pathname.endsWith("/")) url.pathname += "index.html";
+    return url.href;
+  }
+  async function entries() {
+    if (local) {
+      if (!window.OfflineSimulators) await new Promise((ok,fail) => {
+        const script = document.createElement("script");
+        script.src = localURL("simulators/experiments/offline.js");
+        script.onload = ok; script.onerror = fail;
+        document.head.append(script);
+      });
+      return window.OfflineSimulators;
+    }
     const response = await fetch(new URL("data/simulators.json", base), { cache: "no-cache" });
     if (!response.ok) throw new Error("教材情報を取得できませんでした");
+    return response.json();
+  }
+  function load() {
+    if (!reading) reading = entries().then(rows=>rows.map(prepare)).catch(err=>{reading=null;throw err});
+    return reading.then(items=>items.slice());
+  }
+  function prepare(item) {
     const in3D = new Map((window.physics3DTopics || []).map(([id, , , path]) => [id, path]));
-    return (await response.json()).map((item) => {
+
       const routes = {};
       if (!item.standalone3D) routes.original = item.route;
       if (item.reRoute) routes.re = item.reRoute;
@@ -154,14 +196,15 @@
         routes["3d"] = path ? new URL(path, new URL("./3d/", base)).href : "./3d/#" + item.id;
       }
       for (const [key, route] of Object.entries(routes)) {
-        const url = new URL(route, base);
-        if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname))
-          throw new Error("教材の経路が不正です");
-        routes[key] = url.href;
+        routes[key] = localURL(route);
       }
       const words = [
         item.title,
         item.category,
+        item.labId, item.unit, item.termsExtra, item.prompt, item.parentTitle,
+        item.labId && "実験室 " + item.kind + " 第" + item.stage + "群",
+        item.hasTime && "アニメーション 時間変化",
+        item.labId && item.parent && "発展",
         subject(item),
         item.purpose,
         item.physicsModel,
@@ -171,30 +214,48 @@
         routes.re && "リメイク",
       ].filter(Boolean);
       return { ...item, subject: subject(item), routes, terms: words.map(normalize).join(" ") };
-    });
   }
   const versions = { re: "リメイク版", original: "元版", "3d": "3D版" };
   const primary = (item, mode) => (item.routes[mode] ? mode : item.routes.original ? "original" : "3d");
+  const unitOrder = ("運動の表し方 落体の運動 力のつり合い 弾性力 摩擦力 圧力と浮力 運動方程式 仕事とエネルギー 運動量と力積 円運動 振動 回転と剛体 万有引力 " +
+    "熱量と比熱 熱の移動 状態変化 気体の状態方程式 気体分子運動論 熱力学第一法則 熱機関 " +
+    "波の表し方 波の重ね合わせ 定在波 音の性質 音の干渉 音の共鳴 ドップラー効果 光の性質 光の屈折 レンズと鏡 光の干渉と回折 偏光 " +
+    "静電気 電場と電位 コンデンサー 直流回路 磁場と電流 荷電粒子 電磁誘導 交流と電気振動 電磁波 半導体 " +
+    "電子と電荷 光電効果 光子と物質波 Ｘ線 原子の構造 放射線 放射性崩壊 原子核と質量 天体の運動 作図と関数 確率と統計 受験と学習").split(" ");
+  const unitRank = name => unitOrder.includes(name) ? unitOrder.indexOf(name) : unitOrder.length;
+  function experimentNumber(str) {
+    const m = str.normalize("NFKC").trim().match(/^([mtwea])[\s\-‐ー−]*(\d{1,2})$/i);
+    return m ? m[1].toUpperCase()+m[2].padStart(2,"0") : "";
+  }
   function search(items, query) {
-    const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean);
-    const hits = items.filter((item) => terms.every((term) => item.terms.includes(term)));
+    const words=query.normalize("NFKC").trim().replace(/(^|[\s,、])([mtwea])\s+(\d{1,2})(?=$|[\s,、])/gi,"$1$2$3").split(/[\s,、　]+/).map(normalize).filter(Boolean);
+    let code="";
+    const terms=words.filter(w=>{
+      const found=experimentNumber(w);
+      if(!found || code && code!==found)return true;
+      code=found;return false
+    });
+    const hits = items.filter((item) => (!code||item.labId===code)&&terms.every((term) => item.terms.includes(term)));
     if (terms.length) {
-      const score = (item) => {
+      const key=normalize(query),score = (item) => {
         const title = normalize(item.title);
-        if (title === normalize(query)) return 100;
-        return terms.filter((term) => title.includes(term)).length;
+        if (title === key) return 100;
+        if (title.startsWith(key)) return 30;
+        const unit = normalize(item.unit||"");
+        return terms.reduce((s,t)=>s+(title.includes(t)?6:unit===t?3:unit.includes(t)?2:0),0);
       };
-      hits.sort((a, b) => score(b) - score(a));
+      hits.sort((a,b)=>score(b)-score(a));
     }
     return hits;
   }
   // The same menu is mounted in the original, remake, and standalone lessons.
   // Its controls live in a shadow root to keep lesson-specific keyboard handlers,
   // form queries, and legacy style sheets separate from the catalog.
-  function installMenu(items, home) {
-    const host = document.createElement("span");
+  function installMenu(items, home, prior) {
+    // The six electrostatics pages supply a file-mode comparison button of their own.
+    const host = prior || document.createElement("span");
     host.className = "lesson-menu";
-    const root = host.attachShadow({ mode: "open" });
+    const root = host.shadowRoot || host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = `
       :host { display:inline-flex;align-items:center;gap:5px;font:600 14px/1.45 system-ui,"Hiragino Sans",sans-serif;white-space:nowrap;vertical-align:middle }
@@ -240,7 +301,7 @@
     const input = node("input", "");
     input.type = "search";
     input.setAttribute("aria-label", "別の教材を検索");
-    input.placeholder = "教材名・キーワードで検索";
+    input.placeholder = "教材番号・器具・現象で検索";
     input.maxLength = 100;
     const choices = node("div", "choices");
     const share = node("button", "copy", "教材のリンクをコピー");
@@ -287,7 +348,14 @@
         else if (!is3D) root.insertBefore(a, save);
         variants.append(a.cloneNode(true));
       }
-      variants.append(share);
+      if (!local) variants.append(share);
+      const related = items.filter(it=>it.parent===active.id);
+      for(const item of related) {
+        const link=node("a","version extra",item.labId+" "+item.title);
+        link.href=item.routes[primary(item,"original")];
+        link.title="この教材の発展実験";
+        variants.append(link);
+      }
       if (dialog.open) dialog.close();
     }
     function showChoices() {
@@ -305,7 +373,7 @@
           version === "3d" && item.routes["3d"] ? "3d" : primary(item, version === "original" ? "original" : "re");
         a.href = item.routes[selected];
         if (item.id === active.id) a.setAttribute("aria-current", "page");
-        const subject = node("small", "", item.subject);
+        const subject = node("small", "", item.labId || item.subject);
         a.append(subject, document.createTextNode(item.title + (selected === "3d" ? "（3D）" : "")));
         choices.append(a);
       }
@@ -330,10 +398,12 @@
       sync();
     };
     refresh();
-    const observe = document.createElement("script");
-    observe.src = new URL("assets/observation.js",base).href;
-    observe.onload = () => window.PhysicsObservation?.install(root);
-    document.head.append(observe);
+    if (!prior) {
+      const observe = document.createElement("script");
+      observe.src = new URL("assets/observation.js",base).href;
+      observe.onload = () => window.PhysicsObservation?.install(root);
+      document.head.append(observe);
+    }
     if (is3D) window.addEventListener("hashchange", refresh);
     window.addEventListener("storage", sync);
     window.addEventListener("pageshow", (event) => {
@@ -341,16 +411,17 @@
     });
   }
   function connect() {
-    if (location.protocol === "file:" && document.documentElement.dataset.electro) return;
+    const prior = document.querySelector(".lesson-menu");
+    const reuse = local && !!document.documentElement.dataset.electro;
     const home = document.querySelector(".sim-shell-back, [data-catalog-back]");
-    if (!home || home.dataset.connected || document.querySelector(".lesson-menu")) return;
+    if (!home || home.dataset.connected || (reuse ? !prior?.shadowRoot : prior)) return;
     home.dataset.connected = "true";
-    const address = new URL(base);
+    const address = new URL(localURL("./"));
     const last = get("physics.return", true);
     if (typeof last === "string") address.hash = "back=1&" + last.replace(/^#/, "");
     home.href = address.href;
     load()
-      .then((items) => installMenu(items, home))
+      .then((items) => installMenu(items, home, prior))
       .catch((error) => console.warn("教材選択を読み込めませんでした", error));
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", connect, { once: true });
@@ -359,9 +430,9 @@
     window.addEventListener(
       "load",
       () => {
-        if (!document.querySelector(".lesson-menu")) connect();
+        connect();
       },
       { once: true },
     );
-  window.PhysicsCatalog = { load, get, set, ids, toggle, record, search, versions, primary, base };
+  window.PhysicsCatalog = { load, normalize, localURL, unitRank, experimentNumber, get, set, ids, toggle, record, search, versions, primary, base };
 })();

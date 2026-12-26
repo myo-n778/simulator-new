@@ -82,11 +82,12 @@ async function main() {
     out.cg = checks.length;
     await page.evaluate(() => scrollTo(0, 0));
     await el("#version").selectOption("3d");
-    assert.equal(await count(), 9);
+    const count3D = await count();
+    assert.equal(count3D, 25);
     await toggle("line");
-    assert.equal(await el("canvas.preview").count(), 9);
+    assert.equal(await el("canvas.preview").count(), 25);
     await toggle("cg");
-    assert.equal(await count(), 9);
+    assert.equal(await count(), 25);
     await el("#version").selectOption("re");
     await el("#search").fill("ベータ線 アルミ板");
     assert.equal(await count(), 1);
@@ -96,8 +97,7 @@ async function main() {
     await el("img.preview[src]").first().waitFor();
     assert.equal(await el(".sim-card .save").getAttribute("aria-pressed"), "true");
     await el("#search").fill("開口端補正");
-    assert.equal(await count(), 1);
-    assert.equal(await el(".sim-card").getAttribute("data-simulator-id"), "air-column-resonance");
+    assert.deepEqual(await el(".sim-card").evaluateAll(els=>els.map(el=>el.dataset.simulatorId)),["air-column-resonance","exp-w04"]);
     await el("#search").fill("");
     for (const w of [1360, 1024, 820, 744, 390, 360, 320]) {
       await page.setViewportSize({ width: w, height: 848 });
@@ -129,7 +129,8 @@ async function main() {
     const air = el('[data-simulator-id="air-column-resonance"] canvas.preview');
     await page.goto(shared.href);
     await air.waitFor();
-    assert.equal(await count(), 1);
+    assert.equal(await count(), 2);
+    assert.equal(await el('[data-lab-id="W04"]').count(),1);
     assert.equal(await el("#version").inputValue(), "original");
     assert.equal(await el('[data-subject="波動"]').getAttribute("aria-pressed"), "true");
     await el("a.skip").press("Enter");
@@ -142,7 +143,8 @@ async function main() {
     assert.equal(await el("#version").inputValue(), "re");
     await page.goForward();
     await air.waitFor();
-    assert.equal(await count(), 1);
+    assert.equal(await count(), 2);
+    assert.equal(await el('[data-lab-id="W04"]').count(),1);
     assert.equal(await el("#search").inputValue(), "開口端補正");
     const fallback = await browser.newPage();
     await fallback.route(/\/assets\/cg\/momentum\.webp$/, (route) => route.abort());
@@ -164,7 +166,7 @@ async function main() {
     Object.assign(out, {
       distinct: true,
       linksPreserved: true,
-      three: 9,
+      three: count3D,
       search: true,
       favorites: true,
       storage: true,

@@ -8,11 +8,27 @@
 
 ## 教材を探す
 
-一覧には112教材があります。分野やキーワードで絞り込み、カードの教材名から開けます。キーボードでは `/` で検索欄に移動し、Enter キーで先頭の教材を開きます。スペースで区切った語をすべて含む教材を検索します。
+手元版の一覧には従来112教材と実験室134題を合わせた246教材があります。上記サイトの配信内容は更新時点により異なります。分野やキーワードで絞り込み、カードの教材名から開けます。キーボードでは `/` で検索欄に移動し、Enter キーで先頭の教材を開きます。スペースで区切った語をすべて含む教材を検索します。
 
-「元版」「リメイク版」「3D版」の各リンクで版を選べます。一覧の「3D版のみ」は9教材を表示します。授業中は「教材を選ぶ」から別の教材に移ったり、開いている教材のURLをコピーしたりできます。「一覧へ」で元の検索結果に戻れます。
+「元版」「リメイク版」「3D版」の各リンクで版を選べます。一覧の「3D版のみ」は25教材を表示します。授業中は「教材を選ぶ」から別の教材に移ったり、開いている教材のURLをコピーしたりできます。「一覧へ」で元の検索結果に戻れます。
 
 お気に入りと最近見た20件はサイト別・ブラウザー別に保存されます。履歴は「最近見た」から消せます。別の端末や公開先との同期はありません。
+
+## 物理実験室で授業を始める
+
+[実験室を開く](./index.html#tab=labs) と追加した134題だけを表示します。「単元別の目次」で分野と単元を選ぶと、実験名と問いが並びます。「実験室だけ」を外すと従来の教材も並びます。全体の検索でも `E02`、`e2`、`Ｅ－０２` は同じ実験を指します。
+
+| 分野 | 番号 | 試してみること |
+| --- | --- | --- |
+| 力学 | M01〜M30 | [M02 水平投射と同時落下](./simulators/experiments/index.html?id=M02) で横向きの速さを変え、床に着く時刻を比べます。 |
+| 熱力学 | T01〜T20 | [T09 ボイル・シャルルの法則](./simulators/experiments/index.html?id=T09) で温度を保ち、圧力を体積の逆数に対してプロットします。 |
+| 波動 | W01〜W28 | [W04 気柱共鳴管](./simulators/experiments/index.html?id=W04) で「85 cm・補正なし」「図を比較」「85 cm・補正あり」の順に押します。 |
+| 電磁気 | E01〜E34 | [E02 コンデンサーのつなぎ替え](./simulators/experiments/index.html?id=E02) で充電の途中で電池を外し、2つをつないだときの上側極板の電荷の和を見ます。 |
+| 原子 | A01〜A22 | [A11 一粒ずつ届く二重スリット](./simulators/experiments/index.html?id=A11) で着弾が積み重なる様子を見ます。 |
+
+「観察」で図を比較すると、変えた条件が表示され、変わった測定値が黄色になります。「実験・記録」で複数回記録し、実験ノートで横軸と縦軸を選べます。ページを移動する前に必要な記録は「CSV保存」で取り出してください。「予想」は二択、「入試演習」はその条件での計算です。画面下の「見方・原理とモデルの条件」に近似や単位を記載しています。
+
+実験番号は初回の提案と共通です。新規78題、従来の教材から広げた発展実験56題のほか、第1群・第2群・第3群や、時間を動かすもの、図を直接操作できるものに絞れます。
 
 ## 静電気の実験
 
@@ -69,7 +85,7 @@
 - `assets/catalog-data.js` は検索語、版、履歴、教材間の移動を扱います。`assets/index.js` は一覧を、`assets/previews.js` は教材の線図を描きます。
 - 元版とリメイク版には `assets/sim-shell.js` の共通ヘッダーを使います。条件だけで決まる現象には再生操作を付けません。
 - 共通の3D表示は `3d/topics.js` と `3d/scenes.js` に登録します。円形コイルと金属リングの専用画面は `simulators/coil-ring-induction/` にあります。
-- 150通りの入口と、従来のURLで開ける保管版4画面を検査します。教材数に版の違いは含めません。
+- 284通りの入口と、従来のURLで開ける保管版4画面を検査します。教材数に版の違いは含めません。
 - [使用ライブラリとライセンス](assets/vendor/third-party.html)に記載したブラウザー用ファイル、数式フォントは同一サイトから読み込みます。
 
 ## ローカルでの確認
@@ -106,6 +122,36 @@ SIM_BROWSER=webkit node scripts/verify-lessons.cjs http://127.0.0.1:8765/ webkit
 ```
 
 公開後はURLを上の公開先に置き換え、結果の名前を分けて両方で実行します。インストール済みChromeを使うときは `CHROME_CHANNEL=chrome` を指定します。各画面で代表的な条件を変え、描画、数値、操作、画面幅を検査します。具体的な物理条件の確認項目は [回帰チェックリスト](regression-checklist.md) を参照してください。
+
+### 実験室の再生成と検査
+
+実験番号と分類は `simulators/experiments/catalog.js`、条件と式は同じフォルダの分野別ファイルにあります。変更後に `node scripts/experiments/build.cjs` で一覧のデータと3Dの選択肢を再生成します。CGを更新するときは `node scripts/render-catalog.cjs --experiments` を使います。
+
+```sh
+mkdir -p "$SIM_RESULTS"
+export SITE_URL=http://127.0.0.1:8765/
+node scripts/experiments/build.cjs --check
+for check in models physics-checks geometry sweep navigation verify gestures camera classroom routes
+do
+  node "scripts/experiments/$check.cjs" || break
+done
+TOUCH=1 PREFIX=touch- node scripts/experiments/gestures.cjs
+WEBKIT=1 PREFIX=webkit- node scripts/experiments/verify.cjs
+```
+
+### オフラインの配布用フォルダ
+
+サーバーを使わずに開く場合は、次の手順で新しいフォルダを作ります。既存の出力には上書きしません。
+
+```sh
+pack="$(mktemp -d)/物理実験室"
+node scripts/experiments/offline-pack.cjs "$pack"
+node scripts/experiments/guide.cjs "$pack"
+node scripts/experiments/start.cjs "$pack"
+SITE_URL="file://$pack/" PREFIX=file- node scripts/experiments/routes.cjs
+```
+
+フォルダ全体を渡し、「実験室を開く.html」「授業用索引.html」「授業で試す10の実験.html」のいずれかをブラウザーで開きます。番号で検索できるA4早見表は5ページです。ファイルから開いた場合のお気に入りや履歴の共有はブラウザーの保存設定に依存します。
 
 ## 公開
 

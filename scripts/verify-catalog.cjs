@@ -1,5 +1,5 @@
 "use strict";
-const { base, label, versions, courses, launch, dump } = require("./lesson-checks.cjs");
+const { base, label, versions, courses, labCourses, launch, dump } = require("./lesson-checks.cjs");
 const assert = require("node:assert/strict");
 async function verify() {
   const browser = await launch();
@@ -64,7 +64,7 @@ async function verify() {
       ...new Set([...document.querySelectorAll(".sim-card a")].map((a) => a.href)),
     ]);
     const canonical = (href) => href.replace(/\/index\.html(?=#|$)/, "/");
-    const want = versions
+    const want = versions.concat(labCourses.map(c=>({...c,key:c.id})))
       .filter((v) => !v.key.endsWith("-archive"))
       .map((v) => canonical(new URL(v.route, base).href));
     assert.deepEqual([...new Set(urls.map(canonical))].sort(), [...new Set(want)].sort());
@@ -122,7 +122,9 @@ async function verify() {
     assert(await p.locator("#search").evaluate((e) => e === document.activeElement));
     await p.locator("#version").selectOption("3d");
     out.three = await count();
-    assert.equal(out.three, 9);
+    assert.equal(out.three, 25);
+    assert.equal(await p.locator(".sim-card:not([data-lab-id])").count(),9);
+    assert.equal(await p.locator(".sim-card[data-lab-id]").count(),16);
     assert.equal(await p.locator('[data-simulator-id="gauss-law"] .variants a').count(), 2);
     await p.locator("#version").selectOption("original");
     assert(!(await byId("momentum").locator(".lesson").getAttribute("href")).includes("Remake"));
@@ -134,7 +136,8 @@ async function verify() {
     await byId("doppler-effect").locator(".save").click();
     await p.reload();
     await loaded();
-    assert.equal(await count(), 1);
+    assert.deepEqual((await p.locator(".sim-card").evaluateAll(els=>els.map(el=>el.dataset.simulatorId))).sort(),
+      ["doppler-effect","exp-w20","exp-w28"]);
     assert.equal(await p.locator("[data-simulator-list]").getAttribute("data-layout"), "list");
     await byId("doppler-effect")
       .getByRole("link", { name: /の3D版/ })

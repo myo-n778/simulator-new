@@ -8,7 +8,9 @@ const root = path.resolve(__dirname, "..");
 const courses = JSON.parse(fs.readFileSync(root + "/data/simulators.json"));
 const ctx = { window: {} };
 vm.runInNewContext(fs.readFileSync(root + "/3d/topics.js", "utf8"), ctx);
-const versions = courses.flatMap((x) => [
+// The laboratory has its own route, controls and regression suite.
+const labCourses = courses.filter((x) => x.labId);
+const versions = courses.filter((x) => !x.labId).flatMap((x) => [
   { ...x, key: x.id },
   ...(x.reRoute ? [{ ...x, route: x.reRoute, key: x.id + "-re" }] : []),
 ]);
@@ -66,4 +68,4 @@ async function each(list, fn, concurrency = 4) {
   );
   return res;
 }
-module.exports = { root, base, label, versions, courses, launch, dump, each, fs, path };
+module.exports = { root, base, label, versions, courses, labCourses, launch, dump, each, fs, path };
