@@ -4,6 +4,82 @@ const { browser, base, json, assert, write } = require('./experiments/runner.cjs
 const near = (actual, expected, tolerance = 1e-8) =>
   assert(Math.abs(actual - expected) < tolerance, actual + ' != ' + expected);
 
+// Observe the actual script insertion even when Resource Timing is unavailable (file URLs).
+function watchStartup() {
+  const times = (window.graphStartup = {});
+  window.addEventListener('load', () => (times.loaded = performance.now()), { once: true });
+  function checkFrame() {
+    if (document.querySelector('#plot .js-line') && document.getElementById('fx0').textContent === '1.841') {
+      times.curve = performance.now();
+    } else requestAnimationFrame(checkFrame);
+  }
+  requestAnimationFrame(checkFrame);
+  const observer = new MutationObserver(() => {
+    if (!document.querySelector('script[src*="mathjs-"]')) return;
+    times.script = performance.now();
+    observer.disconnect();
+  });
+  observer.observe(document, { childList: true, subtree: true });
+}
+
+// Hold or replace only the local parser response. Never inject failures into the live checks.
+async function exerciseLoader(page, url, fail) {
+  const p = await page();
+  p.setDefaultTimeout(15000);
+  let release,
+    attempts = 0;
+  const gate = new Promise((resolve) => (release = resolve));
+  try {
+    await p.addInitScript(() => {
+      Object.defineProperty(window, 'requestIdleCallback', { value: undefined, configurable: true });
+    });
+    await p.route('**/mathjs-12.4.1.js', async (route) => {
+      attempts++;
+      if (fail && attempts < 3) {
+        return route.fulfill({ contentType: 'text/javascript', body: 'window.missingParser = true' });
+      }
+      await gate;
+      return route.continue();
+    });
+    await p.goto(url, { waitUntil: 'domcontentloaded' });
+    if (fail) {
+      await p.waitForFunction(
+        () => window.missingParser && !document.querySelector('script[src*="mathjs-"]'),
+      );
+    } else {
+      await p.waitForFunction(() => document.querySelector('script[src*="mathjs-"]'));
+    }
+    const plot = p.locator('#plot');
+    assert(await p.locator('#plot .js-line').first().isVisible());
+    assert.equal(await p.textContent('#fx0'), '1.841');
+    assert.equal(await p.textContent('#calcStatus'), '');
+    assert.equal(await plot.getAttribute('aria-busy'), null);
+    assert(await p.locator('#errorBox').isHidden());
+    if (fail) {
+      await p.fill('#fnInput', 'cos(x)');
+      await p.locator('#errorBox').waitFor({ state: 'visible' });
+      assert.match(await p.textContent('#errorBox'), /再描画/);
+      assert.equal(await p.textContent('#fx0'), '1.841');
+      await p.click('#drawBtn');
+    } else {
+      await p.fill('#fnInput', 'x^3-3*x');
+      await p.locator('#plot[aria-busy="true"]').waitFor({ state: 'attached' });
+      await p.fill('#fnInput', 'cos(x)');
+    }
+    release();
+    await p.waitForFunction(() => document.getElementById('fx0').textContent === '0.54');
+    assert.equal(await p.textContent('#fdx0'), '-0.841');
+    assert.equal(await p.textContent('#calcStatus'), '');
+    assert.equal(await plot.getAttribute('aria-busy'), null);
+    assert(await p.locator('#errorBox').isHidden());
+    assert.equal(attempts, fail ? 3 : 1);
+    return attempts;
+  } finally {
+    release();
+    await p.close();
+  }
+}
+
 browser(async ({ page, errors }) => {
   const summary = [];
   for (const [name, route] of [
@@ -34,12 +110,18 @@ browser(async ({ page, errors }) => {
       if (process.env.SHOTS) write('graph-' + name + '-' + label + '.png', await p.screenshot());
     };
     try {
-      await p.goto(new URL('simulators/function-graph/' + route, base).href);
+      const url = new URL('simulators/function-graph/' + route, base);
+      await p.addInitScript(watchStartup);
+      await p.goto(url.href);
       await p.waitForFunction(
         () => document.getElementById('plot').data?.length > 1 && document.querySelector('#plot .js-line'),
       );
       await p.evaluate(() => document.fonts.ready);
-      assert.equal(requests.length, 0, 'math.js fetched before editing');
+      await p.waitForFunction(() => typeof window.math?.parse === 'function');
+      const startup = await p.evaluate(() => window.graphStartup);
+      assert(startup.curve < startup.script, 'first plot frame must precede math.js');
+      assert(startup.loaded <= startup.script, 'automatic warmup must not delay the page load event');
+      assert.deepEqual(requests, [new URL('assets/vendor/mathjs-12.4.1.js', base).href]);
       const a = await p.evaluate(() => {
         const $ = (id) => document.getElementById(id);
         const plots = $('plot').data;
@@ -86,7 +168,7 @@ browser(async ({ page, errors }) => {
       assert.deepEqual(await contact(), [0, 0]);
       await $('x0').press('ArrowUp');
       await expectText('x0Echo', '0.1');
-      assert.equal(requests.length, 0);
+      assert.equal(requests.length, 1);
       await set('piStep', true);
       await $('x0').press('ArrowUp');
       near(+(await $('x0').inputValue()), 0.1 + Math.PI / 12);
@@ -100,7 +182,7 @@ browser(async ({ page, errors }) => {
       await set('markExtrema', false);
       assert(!(await data()).includes('極値'));
       await set('markExtrema', true);
-      // Repeated input while the library is starting must only install the most recent formula.
+      // After warmup, rapid edits must still install only the most recent formula.
       await $('fnInput').fill('cos(x)');
       await $('fnInput').fill('x^3-3*x');
       await $('x0').fill('1');
@@ -197,10 +279,34 @@ browser(async ({ page, errors }) => {
       await set('uiScale', '0.9');
       await $('resetBtn').click();
       await expectText('fx0', '1.841');
-      summary.push({ name, initial: a, second: maxError, mathLoads: requests.length, widths });
+      // Typing still coalesces; a pasted expression can replace a pending single character.
+      await $('fnInput').fill('');
+      await $('fnInput').pressSequentially('2*x+1');
+      await expectText('fx0', '3');
+      await expectText('fdx0', '2');
+      await $('fnInput').press('Backspace');
+      await $('fnInput').fill('cos(x)');
+      await expectText('fx0', '0.54');
+      await expectText('fdx0', '-0.841');
+      assert(await $('errorBox').isHidden());
+      assert.equal(requests.length, 1);
+      const loader = {};
+      if (['localhost', '127.0.0.1'].includes(url.hostname)) {
+        loader.slow = await exerciseLoader(page, url.href, false);
+        loader.retry = await exerciseLoader(page, url.href, true);
+      }
+      summary.push({
+        name,
+        startup,
+        loader,
+        initial: a,
+        second: maxError,
+        mathLoads: requests.length,
+        widths,
+      });
       console.log(
         name,
-        '900 points, tangent, click, calculus, inverse, LaTeX, reloadable errors and widths PASS',
+        'first frame, background load, 900 points, tangent, click, calculus, inverse, LaTeX, errors and widths PASS',
       );
     } finally {
       await p.close();

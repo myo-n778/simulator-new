@@ -197,9 +197,11 @@
 
   // 同時に複数欄を編集しても、任意式用の解析ライブラリを一度だけ取得する。
   let mathPending = null;
+  let mathRequested = false;
   function loadMath() {
     if (window.math) return Promise.resolve();
     if (mathPending) return mathPending;
+    mathRequested = true;
     mathPending = new Promise((resolve, reject) => {
       const el = document.createElement('script');
       const failed = () => {
@@ -805,16 +807,41 @@
     };
     const numericPoint = event?.target?.id === 'x0' && Number.isFinite(literal(event.target.value));
     if (event?.type === 'input' && event.isTrusted && event.target.type === 'text' && !numericPoint) {
-      if (needsMath()) loadMath().catch(() => {});
-      timer = setTimeout(submit, 75);
-    } else submit();
+      if (needsMath()) prepareMath();
+      // 貼り付け・式全体の一括入力は次のフレームへ。手入力と変換中は続きの入力を待つ。
+      const formula = event.target.id === 'fnInput' || event.target.id === 'fn2Input';
+      const pasted =
+        event.inputType === 'insertFromPaste' ||
+        (event.inputType === 'insertText' && event.data?.length > 1 && event.data === event.target.value);
+      if (!formula || !pasted || event.isComposing) {
+        timer = setTimeout(submit, 75);
+        return;
+      }
+    }
+    submit();
   }
+  // 先読みの失敗は初期式に影響させない。再取得とエラー表示は式が必要な操作に任せる。
   function prepareMath() {
-    loadMath().catch(() => {});
+    if (!mathRequested) loadMath().catch(() => {});
   }
-  for (const id of ['fnInput', 'fn2Input', 'targetArea', 'areaMaxSpan']) {
-    $(id).addEventListener('focus', prepareMath);
-    $(id).addEventListener('pointerenter', prepareMath, { once: true });
+  const mathInputs = ['fnInput', 'fn2Input', 'targetArea', 'areaMaxSpan'];
+  for (const id of mathInputs) $(id).addEventListener('focus', prepareMath);
+  function prepareMathAfterPlot() {
+    const whenIdle = () => {
+      if (mathRequested) return;
+      if (window.requestIdleCallback) window.requestIdleCallback(prepareMath, { timeout: 350 });
+      else setTimeout(prepareMath, 0);
+    };
+    // newPlot の完了直後はまだ描画前。フレームをまたいで初期曲線の表示を優先する。
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (mathRequested) return;
+        for (const id of mathInputs) $(id).addEventListener('pointerenter', prepareMath, { once: true });
+        // ページ内のフォントなどと競合したり、load イベントを遅らせたりしない。
+        if (document.readyState === 'complete') whenIdle();
+        else window.addEventListener('load', whenIdle, { once: true });
+      });
+    });
   }
 
   function redraw() {
@@ -1090,6 +1117,7 @@
             state.plotted = true;
             bindPlotEvents(); // 初回だけ
             observePlot(g);
+            prepareMathAfterPlot();
           })
           .catch((e) => {
             setError('グラフ初期化に失敗: ' + e.message);
