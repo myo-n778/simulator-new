@@ -22,3 +22,8 @@ input[type=range] { min-height:40px; margin:0; }
   .readings strong { font-size:18px; overflow-wrap:anywhere; }
   aside button { min-height:40px; font-size:15px; }
 }
+#transport > div {flex-wrap:wrap;gap:5px}
+#transport > div button {padding-inline:9px;min-height:38px}
+#timeKind {font-size:14px;color:#45616a}
+#clock {font-variant-numeric:tabular-nums}
+#sampleTime:not([hidden]) {display:block;margin-top:8px}

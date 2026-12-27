@@ -1,5 +1,11 @@
 # Function Graph Simulator Notes
 
+## 2026-12-27 現行版
+
+通常版とリメイク版は同じフォルダの `graph.js` を読み込む。Plotly、KaTeX、math.js、フォントは `assets/vendor` にある。初期式は数学ライブラリの読み込み前から計算し、入力された式の解析では math.js を一度だけ読み込む。取得できなかったときは「再描画」で再試行できる。
+
+数値・クリック操作・UIの両版の比較は `node scripts/verify-function-graph.cjs` で行う。下記は当時の実装の記録。
+
 ## Source
 
 - Route: `public/simulators/function-graph/index.html`
@@ -17,7 +23,7 @@ Checked fourteenth.
 
 ### Notes
 
-- The page currently loads Plotly, math.js, and KaTeX from CDNs. App/offline packaging should later vendor or bundle these dependencies.
+- At the time of the review the page loaded Plotly, math.js, and KaTeX from CDNs. App/offline packaging should later vendor or bundle these dependencies.
 
 ### Not Changed
 

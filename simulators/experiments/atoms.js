@@ -22,7 +22,7 @@ lab('A01','直径をそのまま式に入れたら、比電荷は何倍になる
  r('U','加速電圧',75,350,5,200,'V'),r('B','磁束密度',1.2,3,.05,1.6,'mT'),r('D','測った直径',.5,11,.01,6,'cm'),
  action('直径を合わせる',(s,u)=>u.set({D:2*radius(s)}))
 ],{
- len:s=>2e12*PI/(em*s.B),timeUnit:'ns',pace:s=>2e12*PI/(5*em*s.B),start:6,loop:true,yaw:-.56,pitch:.25,vec:true,trace:true,showTicks:true,
+ len:s=>2e12*PI/(em*s.B),timeUnit:'ns',pace:s=>2e12*PI/(5*em*s.B),start:6,continuous:true,yaw:-.56,pitch:.25,vec:true,trace:true,showTicks:true,
  hint:'左の装置を回転。右の正面図で両側のカーソルを円に合わせる',axes:['測った半径の2乗','加速電圧'],
  presets:[['弱い磁場',{B:1.2}],['強い磁場',{B:3}],['150 V',{B:1.6,U:150}],['2倍の300 V',{B:1.6,U:300}]],
  formula:'eU = mv²/2　　evB = mv²/r　　e/m = 2U/(B²r²)　　r = D/2',
@@ -106,7 +106,7 @@ lab('A03','光電流がちょうどゼロになる逆電圧は何で決まる？
  r('f','光の振動数',4,16,.25,10,'×10¹⁴ Hz'),r('W','仕事関数',1.5,4,.1,2.2,'eV'),r('P','光の強さ',1,10,1,5,'相対値'),r('U','逆電圧',0,5.5,.01,1,'V'),
  action('電流が消える境界を探す',(s,u)=>u.set({U:Math.ceil(threshold(s)*100)/100}))
 ],{
- len:4,start:1,loop:true,pace:.6,trace:true,axes:['光の振動数','測った阻止電圧'],
+ len:4,start:1,continuous:true,pace:.6,trace:true,axes:['光の振動数','測った阻止電圧'],
  presets:[['振動数が不足',{f:4,W:2.2,U:0}],['弱い光',{P:2,f:10,U:1}],['強い光',{P:10,f:10,U:1}]],
  formula:'eV₀ = hf − W　　傾き ΔV₀/Δf = h/e',
  note:'入射光の強さは単位時間に入る光子数に比例。飛び出す電子の初期運動エネルギーのうち電極に垂直な成分を一様分布とした簡略モデルです。阻止電圧の測定分解能は0.01 Vです。電極間の飛行は時間を延ばした模式図です。',

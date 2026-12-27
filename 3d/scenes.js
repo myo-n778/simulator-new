@@ -44,7 +44,7 @@
     }
   };
   scenes["conical-pendulum"]={
-    extent:3.1,duration:12,initialTime:0,
+    extent:3.1,duration:12,continuous:true,
     params:[param("length","糸の長さ",.6,2.4,.1,1.8,"m"),param("angle","鉛直からの角度",10,65,1,35,"°")],
     legend:[[blue,"おもりの水平軌道"],[teal,"張力"],[red,"重力"],[gold,"合力"]],
     guide:"真上からは水平な円が、正面からは糸の傾きが見えます。傾角を大きくし、張力の水平成分と円運動の周期の変化を比べてください。",
@@ -82,7 +82,7 @@
     }
   };
   scenes["electromagnetic-induction"]={
-    extent:2.8,duration:8,initialTime:0,
+    extent:2.8,duration:8,continuous:true,
     params:[param("field","磁束密度",.2,1,.1,.6,"T"),param("freq","回転の振動数",.25,1.5,.25,.5,"Hz"),param("area","コイルの面積",.5,3,.25,2,"m²")],
     legend:[[gold,"コイル（1巻き）"],[teal,"面の法線"],[violet,"磁場 B"]],
     guide:"正面と真上を切り替えて、コイル面の法線と磁場の角度を追ってください。法線が磁場と重なる瞬間と直角になる瞬間で、磁束と起電力を比べられます。",
@@ -118,7 +118,7 @@
     }
   };
   scenes.polarization={
-    extent:4.25,duration:6,initialTime:.3,
+    extent:4.25,duration:6,continuous:true,initialTime:.3,
     params:[param("angle","透過軸の角度",0,90,5,40,"°"),param("amplitude","入射電場の振幅",.3,1.4,.1,1,"V/m")],
     legend:[[blue,"入射電場"],[teal,"透過電場"],[gold,"偏光板の透過軸"]],
     guide:"入射波と透過波はどちらも右へ進みます。斜めから偏光板の軸を回し、透過波の振動面と振幅を追ってください。",

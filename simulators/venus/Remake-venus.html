@@ -437,7 +437,9 @@
   // animation
   const clock = new PhysicsSimClock.FixedStepClock({
     step: 1 / 60,
-    onStep(dt){ if(!playing) return; const sp=Number(speedEl.value); t=(t+dt*sp)%T_MAX; timeEl.value=t; timeVal.textContent=`${t.toFixed(0)} d`; },
+    onStep(dt){ if(!playing) return; const sp=Number(speedEl.value); t+=dt*sp;
+      if(t>Number(timeEl.max))timeEl.max=String(T_MAX*Math.ceil(t/T_MAX));
+      timeEl.value=t; timeVal.textContent=`${t.toFixed(0)} d`; },
     onRender(){ renderA(); renderB(); }
   });
 
@@ -456,7 +458,7 @@
   timeEl.addEventListener('input',()=>{t=Number(timeEl.value); timeVal.textContent=`${t.toFixed(0)} d`; renderA(); renderB();});
   playBtn.addEventListener('click',()=>{ playing=true; });
   pauseBtn.addEventListener('click',()=>{ playing=false; });
-  resetBtn.addEventListener('click',()=>{ playing=false; t=0; timeEl.value=0; timeVal.textContent='0 d'; renderA(); renderB(); });
+  resetBtn.addEventListener('click',()=>{ playing=false; t=0; timeEl.max=String(T_MAX); timeEl.value=0; timeVal.textContent='0 d'; renderA(); renderB(); });
   fullBtn.addEventListener('click',()=>{ resizeAll(); fitHelioScaleToView(); renderA(); renderB(); });
   helpBtn.addEventListener('click',()=>{ helpPanel.classList.toggle('hidden'); });
   document.querySelectorAll('input[name=scaleMode]').forEach(el=> el.addEventListener('change',()=>{ renderA(); }));

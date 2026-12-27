@@ -19,7 +19,7 @@
 <div class="view-note"><span>ドラッグ・矢印キーで回転</span><div><button id="smaller" aria-label="縮小">−</button><output id="zoom">100%</output><button id="larger" aria-label="拡大">＋</button></div></div>
 <div id="legend" class="legend"></div></section>
 <aside><h2>条件を変える</h2><div id="controls"></div>
-<div id="transport"><div><button id="play">再生</button><button id="step">0.1秒進める</button></div><label for="time">表示時刻 <output id="clock"></output></label><input id="time" type="range" min="0" step=".01" value="0"></div>
+<div id="transport"><div><button id="play">再生</button><button id="rewind" aria-label="時刻を0秒に戻す">最初へ</button><button id="step">＋0.1秒</button></div><label for="time"><span id="timeKind"></span><output id="clock"></output></label><input id="time" type="range" min="0" step=".01" value="0"><button id="sampleTime" hidden>見本の時刻</button></div>
 <button id="reset">初期条件に戻す</button></aside></div>
 <div class="readings" id="metrics"></div><section class="guide"><h2>観察のしかた</h2><p id="guide"></p><p id="formula"></p></section>
 </main></body></html>

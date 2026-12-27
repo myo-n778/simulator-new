@@ -14,6 +14,10 @@
 
 お気に入りと最近見た20件はサイト別・ブラウザー別に保存されます。履歴は「最近見た」から消せます。別の端末や公開先との同期はありません。
 
+## 関数グラフを描く
+
+[関数グラフ](./simulators/function-graph/index.html) と[リメイク版](./simulators/function-graph/Remake-function-graph.html) は、開くとすぐに sin(x) + x² を表示します。曲線上をクリックするか x₀ を変えると、黄色の接点と点線の接線が動きます。「第2関数」を開いて「グラフに表示」を選ぶと、橙の曲線と見比べられます。別の式の入力時には、最初の一度だけ式の解析に使うファイルを読み込みます。
+
 ## 物理実験室で授業を始める
 
 [実験室を開く](./index.html#tab=labs) と追加した134題だけを表示します。「単元別の目次」で分野と単元を選ぶと、実験名と問いが並びます。「実験室だけ」を外すと従来の教材も並びます。全体の検索でも `E02`、`e2`、`Ｅ－０２` は同じ実験を指します。
@@ -25,6 +29,12 @@
 | 波動 | W01〜W28 | [W04 気柱共鳴管](./simulators/experiments/index.html?id=W04) で「85 cm・補正なし」「図を比較」「85 cm・補正あり」の順に押します。 |
 | 電磁気 | E01〜E34 | [E02 コンデンサーのつなぎ替え](./simulators/experiments/index.html?id=E02) で充電の途中で電池を外し、2つをつないだときの上側極板の電荷の和を見ます。 |
 | 原子 | A01〜A22 | [A11 一粒ずつ届く二重スリット](./simulators/experiments/index.html?id=A11) で着弾が積み重なる様子を見ます。 |
+
+時間のある実験は、初めは時刻0で止まっています。「再生」で最初から観察できます。「見本の時刻」を押すと現象の途中に移り、止めたまま図を説明できます。条件を保って最初に戻るには再生の右隣のボタンを使います。
+
+- [W03 水面の波](./simulators/experiments/index.html?id=W03) では、8秒を過ぎても波と時刻が進み、時間バーが扱える範囲が広がります。
+- [M02 水平投射と同時落下](./simulators/experiments/index.html?id=M02) は着地で止まります。「再実験」で同じ条件を繰り返せます。
+- [M17 単振り子](./simulators/experiments/index.html?id=M17) は通常の再生では振れ続けます。「10往復を測る」を押すと、10往復したところで止まります。
 
 「観察」で図を比較すると、変えた条件が表示され、変わった測定値が黄色になります。「実験・記録」で複数回記録し、実験ノートで横軸と縦軸を選べます。ページを移動する前に必要な記録は「CSV保存」で取り出してください。「予想」は二択、「入試演習」はその条件での計算です。画面下の「見方・原理とモデルの条件」に近似や単位を記載しています。
 
@@ -132,7 +142,8 @@ SIM_BROWSER=webkit node scripts/verify-lessons.cjs http://127.0.0.1:8765/ webkit
 mkdir -p "$SIM_RESULTS"
 export SITE_URL=http://127.0.0.1:8765/
 node scripts/experiments/build.cjs --check
-for check in models physics-checks geometry sweep navigation verify gestures camera classroom routes
+node scripts/verify-function-graph.cjs
+for check in models physics-checks geometry sweep navigation verify playback gestures camera classroom routes
 do
   node "scripts/experiments/$check.cjs" || break
 done

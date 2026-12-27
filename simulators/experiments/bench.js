@@ -23,15 +23,30 @@
   const canvas=$('scene'),ctx=canvas.getContext('2d'),cam=angle();
   const d=new Draw(ctx,{camera:cam}),defaults=setup(def),s={...defaults}, controls=def.controls.filter(x=>x.key);
   const refs={},rows=[],redraws=[];
-  let t=def.start??0,lastFrame=0,rate=1,playing=motion&&(def.autoplay??false),mode=0,model,raf=0;
+  let t=0,lastFrame=0,rate=1,playing=false,mode=0,model,raf=0;
   let zoom=1,dx=0,dy=0,quizDone=false,examValues=null,manualRead=true,runId=1,retained=null;
   let correctTimer,toastTimer,schema=[],noAuto=false;
   const op=arg=>typeof arg==='function'?arg(s,t,u):arg;
   const duration=()=>max(.000001,op(def.len)||1);
+  // len は有限の実験では終点、連続運動では初めに表示する時刻の幅。
+  // 計算・記録用の t は折り返さず、時間バーの範囲を必要なときだけ延長する。
+  const continuous=()=>!!op(def.continuous);
+  const atEnd=()=>motion&&!continuous()&&t>=duration()-1e-9;
+  const precision=()=>max(def.precision??2,Math.ceil(-Math.log10(pace()/20)));
   const pace=()=>op(def.pace)??1;
+  let span=0, measuring=false;
+  function setSpan(){
+    const base=duration();
+    if(!continuous()||!span)span=base;
+    if(t>span)span=base*Math.ceil(t/base);
+  }
+  function jumpTo(time){
+    span=0;
+    apply({},time,false);
+  }
   const second=def.timeUnit||'s';
   const u={
-    get t(){return t},get playing(){return playing},get run(){return runId},get duration(){return duration()},
+    get t(){return t},get playing(){return playing},get run(){return runId},get duration(){return duration()},get continuous(){return continuous()},get span(){return span},
     get model(){return model},get mode(){return mode},s,data:{},cam,
     set:(patch,time,play)=>apply(patch,time,play),
     at:(time,play=false)=>apply({},time,play),play:()=>start(true),
@@ -50,21 +65,24 @@
     return +clamp(snapped,x.lo,x.hi).toPrecision(12)
   }
   function apply(patch={},time,play){
-    const prev={...s}, keys=Object.keys(patch), oldEnd=motion&&t>=duration()-1e-9;
+    const prev={...s}, keys=Object.keys(patch), oldEnd=atEnd();
     for(const key of keys){const x=controls.find(c=>c.key===key);if(x)s[key]=clean(patch[key],x)}
     if(def.adjust&&keys.length)def.adjust(s,keys.length===1?keys[0]:null,u,prev);
     if(typeof time==='function')time=time(s,u);
-    if(time!=null)t=clamp(time,0,duration());
+    if(time!=null)t=max(0,time);
     else if(motion&&keys.length&&(def.restart===true||(oldEnd&&def.restart!==false)))t=0;
-    t=clamp(t,0,duration());
-    if(play!=null)playing=motion&&play;
+    if(!continuous())t=min(t,duration());
+    if(keys.length)span=0;
+    if(play!=null){playing=motion&&play;lastFrame=0}
+    if(play!=null||keys.length)measuring=false;
+    if(def.idle?.(s,u)||atEnd())playing=false;
     if(mode===3&&(keys.length||time!=null))resetQuestion();
     updateControls();paint();if(playing)schedule()
   }
   function start(v){
     if(!motion||def.idle?.(s,u))return;
     if(v&&mode===3)resetQuestion();
-    if(v&&t>=duration()-1e-8){t=0;runId++}
+    if(v&&atEnd()){t=0;runId++}
     playing=v;lastFrame=0;paint();if(v)schedule();
   }
   function schedule(){if(!raf&&playing&&!document.hidden)raf=requestAnimationFrame(frame)}
@@ -72,7 +90,7 @@
     raf=0;if(!playing||document.hidden)return;
     const step=lastFrame?min((now-lastFrame)/1000,.08):0;lastFrame=now;
     const end=duration();t+=step*pace()*rate;
-    if(t>=end){if(def.loop)t%=end;else{t=end;playing=false}}
+    if(t>=end&&(!continuous()||measuring)){t=end;playing=false;measuring=false}
     paint();schedule()
   }
   function resize(){
@@ -110,13 +128,20 @@
     const msg=d.hidden?(mode===2?'先に結果を予想してから、条件を変えて確かめましょう。':mode===3?'図と設定条件を手がかりに計算し、答えを入力しましょう。':'測定値を伏せています。図を見て変化を読み取りましょう。'):(model.status||meta.see);
     if($('status').textContent!==msg)$('status').textContent=msg;
     if(motion){
-      $('clock').hidden=!!def.idle?.(s,u);
-      $('seek').value=round(t/duration()*1000);
-      $('time').textContent=fmt(t,def.precision??2)+' '+second;
+      const idle=!!def.idle?.(s,u);
+      $('clock').hidden=idle;
+      $('sampleTime').hidden=idle||!(def.start>0);
+      setSpan();
+      const labelTime=fmt(t,precision())+' '+second;
+      $('seek').value=round(t/span*1000);
+      $('seek').setAttribute('aria-valuetext',labelTime);
+      $('seek').title='時刻を指定　0 〜 '+fmt(span,precision())+' '+second;
+      $('time').textContent=labelTime;
       $('time').title='実験の時刻 ／ 通常再生で1秒間に '+fmt(pace(),5)+' '+second+' 進みます';
-      const label=playing?'一時停止':t>=duration()?'再実験':'再生';
+      $('runMode').textContent=measuring?'10往復で停止':continuous()?'連続':atEnd()?'終了':'終点で停止';
+      const label=playing?'一時停止':atEnd()?'再実験':'再生';
       if($('play').textContent!==label)$('play').textContent=label;
-      $('step').disabled=t>=duration()-1e-9;
+      $('step').disabled=atEnd();
     }
     const hint=(meta.three?'ドラッグで回転':'')+(def.hint?(meta.three?' ・ ':'')+def.hint:'')||((d.hits.length?'点線の部分をドラッグ':'')||(motion&&pace()!==1?'通常再生の1秒で '+fmt(pace(),5)+' '+second+' 進みます':''));
     const str=zoom > 1&&!meta.three?'拡大中は余白をドラッグして移動':hint;
@@ -155,10 +180,12 @@
       }
       $('inputs').append(group)
     }
-    for(const [name,patch,time,play] of def.presets||[]){
+    for(const [name,patch,time,play,stopAtEnd] of def.presets||[]){
       const b=button(name,()=>{
         if(typeof patch==='function'){patch(s,u);updateControls();paint();return}
-        apply(patch,time??(motion?0:undefined),play??(motion&&time==null))
+        span=0;
+        apply(patch,time??(motion?0:undefined),play??(motion&&time==null));
+        if(stopAtEnd&&playing){measuring=true;paint()}
       });
       $('examples').append(b)
     }
@@ -168,12 +195,13 @@
     $('clock').hidden=!motion;$('camera').hidden=!meta.three;
     $('vec').onchange=$('trace').onchange=()=>paint();
     $('read').onchange=()=>{manualRead=$('read').checked;if(!manualRead&&retained&&!retained.masked)clearCompare();resize();paint()};
-    $('play').onclick=()=>start(!playing);$('rewind').onclick=()=>apply({},0,false);
-    $('step').onclick=()=>apply({},min(t+(op(def.step)??duration()/160),duration()),false);
-    $('seek').oninput=()=>apply({},duration()*Number($('seek').value)/1000,false);
+    $('play').onclick=()=>start(!playing);$('rewind').onclick=()=>jumpTo(0);
+    $('sampleTime').onclick=()=>jumpTo(min(def.start,duration()));
+    $('step').onclick=()=>apply({},t+(op(def.step)??duration()/160),false);
+    $('seek').oninput=()=>apply({},span*Number($('seek').value)/1000,false);
     $('speed').onchange=()=>rate=Number($('speed').value);
     $('reset').onclick=()=>{
-      readyState();t=def.start??0;playing=false;rate=1;$('speed').value='1';
+      t=0;span=0;lastFrame=0;playing=false;measuring=false;readyState();rate=1;$('speed').value='1';
       $('vec').checked=$('trace').checked=true;manualRead=true;
       clearCompare();resetView();setMode(mode,false);updateControls();paint();
     };
@@ -189,7 +217,7 @@
     }
   }
   function compareReadout(){
-    const stamp=time=>motion?'　'+fmt(time,def.precision??2)+' '+second:'';
+    const stamp=time=>motion?'　'+fmt(time,precision())+' '+second:'';
     const now='現在'+stamp(t);
     if($('live').firstElementChild.textContent!==now)$('live').firstElementChild.textContent=now;
     const box=$('changes');
@@ -223,7 +251,7 @@
     const still=$('still');still.width=canvas.width;still.height=canvas.height;
     still.getContext('2d').drawImage(canvas,0,0);
     retained={s:{...s},masked:d.hidden};
-    $('frozen').firstElementChild.textContent='変更前'+(motion?'　'+fmt(t,def.precision??2)+' '+second:'');
+    $('frozen').firstElementChild.textContent='変更前'+(motion?'　'+fmt(t,precision())+' '+second:'');
     setMetric($('was'),model.v);$('live').append($('metrics'));
     $('frozen').hidden=false;$('live').firstElementChild.hidden=false;$('save').textContent='比較を閉じる';
     resize();paint();toast('今の図を残しました。条件を変えて比べましょう。')
@@ -369,7 +397,7 @@
     $('exercise').hidden=mode<2;$('log').hidden=mode!==1;
     $('details').open=false;$('guide').textContent=mode===1?(def.labGuide||meta.op).replace(/。?$/,'。')+'記録ボタンでこの条件と結果を残します。':meta.op.replace(/。?$/,'。');
     if(mode===1&&!$('quick')){
-      const q=button('記録する',()=>record());q.id='quick';q.className='primary';$('controls').querySelector('.head').insertBefore(q,$('reset'));
+      const q=button('記録する',()=>record());q.id='quick';q.className='primary';$('reset').before(q);
     }
     if($('quick'))$('quick').hidden=mode!==1;
     resetQuestion();paint();
@@ -379,7 +407,7 @@
   Array.from($('mode').children).forEach((b,i)=>b.onclick=()=>setMode(i));
   function fields(){
     const cols=controls.map(x=>[x.name,x.type==='choice'?x.options[s[x.key]]:s[x.key],x.unit||'',8]);
-    if(motion)cols.push(['時刻',t,second,def.precision??3]);
+    if(motion)cols.push(['時刻',t,second,max(3,precision())]);
     return cols.concat(model.v,model.extra||[])
   }
   function record(){

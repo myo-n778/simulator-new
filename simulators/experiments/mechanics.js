@@ -486,8 +486,8 @@ lab('M16','台車が分かれた後、重心はどこを通る？',[
 lab('M17','10往復を測って、重力加速度を求めよう',[
  r('l','支点から重心まで',.2,1.5,.05,.8,'m'),r('a','振り出す角度',3,40,1,10,'°'),grav
 ],{
- len:s=>10*period(s),start:1.2,pace:1,trace:true,axes:['支点から重心まで','周期の2乗'],
- presets:[['10往復を測る',{}],['10往復で停止',{},s=>10*period(s)],['大きな振れ角',{a:38}]],
+ len:s=>10*period(s),continuous:true,start:1.2,pace:1,trace:true,axes:['支点から重心まで','周期の2乗'],
+ presets:[['10往復を測る',{},0,true,true],['10往復で停止',{},s=>10*period(s)],['大きな振れ角',{a:38}]],
  formula:'小さな振れ角で T ≈ 2π√(ℓ/g)　　g推定 = 4π²ℓ/T²',
  note:'単振り子の周期は有限振幅の楕円積分を算術幾何平均で評価します。角度の表示には第3高調波までの近似を使います。測定値は10往復時の予測値です。支点の摩擦と空気抵抗はありません。',
  quiz:['小振幅で振り子の長さを4倍にすると周期は？','2倍',['4倍','同じ'],'周期は長さの平方根に比例します。'],
@@ -495,7 +495,7 @@ lab('M17','10往復を測って、重力加速度を求めよう',[
  run(s,t){
    const {l,a,g}=s,T=period(s),p=t*tau/T,A=a*rad,q=A*cos(p)+A**3*(cos(p)-cos(3*p))/192,L=226*l;
    return {v:[['10往復の時間',10*T,'s',3],['周期',T,'s',4],['周期の2乗',T*T,'s²',4],['g の推定値',4*PI*PI*l/(T*T),'m/s²',4]],
-    status:'完了した往復は '+min(10,floor(t/T+1e-7))+' 回です。'+(a>15?'角度が大きくなると周期が延び、小振幅の式で求めた g は小さく出ます。':'長さを変えて記録し、周期の2乗のグラフを確認しましょう。'),
+    status:'完了した往復は '+floor(t/T+1e-7)+' 回です。'+(a>15?'角度が大きくなると周期が延び、小振幅の式で求めた g は小さく出ます。':'長さを変えて記録し、周期の2乗のグラフを確認しましょう。'),
     draw(d){
       d.floor(101,48,303);d.circle(250,58,7,wire);d.dash(250,58,250,413);
       if(d.trace)d.arc(250,58,L,PI/2-A,PI/2+A,steel,3);
@@ -515,7 +515,7 @@ function period({a,l,g}){
 lab('M18','速さが一定でも、加速度が生じるのは？',[
  r('R','半径',.5,3,.1,1.5,'m'),r('v','速さ',1,4,.1,2,'m/s'),r('dt','二時刻の差',.01,.38,.01,.32,'s')
 ],{
- len:s=>tau*s.R/s.v,loop:true,start:.35,pace:.42,trace:true,vec:true,
+ len:s=>tau*s.R/s.v,continuous:true,start:.35,pace:.42,trace:true,vec:true,
  presets:[['間隔を広げる',{dt:.38},.3],['間隔を縮める',{dt:.04},.3],['回転する',{}]],
  formula:'Δθ = vΔt/R　　|Δv| = 2v sin(Δθ/2)　　|Δv|/Δt → v²/R',
  note:'水平面で反時計回りに運動します。左右の速度矢印は同じ大きさです。速度差の矢印は時刻の中点での中心方向を向きます。円の半径は表示を自動調整しています。',
@@ -543,36 +543,43 @@ const verticalCache=new Map();
 function vertical(s){
   const key=[s.R,s.v,s.rod].join();
   if(verticalCache.has(key))return verticalCache.get(key);
-  const {R,v,rod}=s,dt=.0008,points=[];let a=0,w=v/R,free=null;
-  for(let i=0;i<=5000;i++){
+  const {R,v,rod}=s,dt=.0008,points=[];let a=0,w=v/R,free=null,cycle=0;
+  // 糸がたるまなければ、最下点を同じ向きに通過する時刻から周期を求める。
+  for(let i=0;i<=20000;i++){
     let t=i*dt,x=R*sin(a),y=-R*cos(a),vx=R*w*cos(a),vy=R*w*sin(a),N=R*w*w+g*cos(a);
     if(!rod&&N<0&&!free)free={t,x,y,vx,vy};
     if(free){
       const h=t-free.t;x=free.x+h*free.vx;y=free.y+h*free.vy-g*h*h/2;vx=free.vx;vy=free.vy-g*h;N=0;
       if(h>.004&&hypot(x,y)>R+1e-5)break;
     }
+    if(i&&!free&&!cycle&&points[i-1].x<0&&x>=0&&y<0&&vx>0){
+      cycle=t-dt*x/(x-points[i-1].x);
+    }
     points.push({t,x,y,vx,vy,N,slack:!!free});
+    if(cycle&&i>=5000)break;
     w-=sin(a)*g/R*dt/2;a+=w*dt;w-=sin(a)*g/R*dt/2;
   }
-  const data={points,dt,end:points.at(-1).t,free};
+  const data={points,dt,end:free?points.at(-1).t:min(4,points.at(-1).t),free,cycle};
   if(verticalCache.size>6)verticalCache.clear();verticalCache.set(key,data);return data
 }
 lab('M19','円の途中で糸がたるむのはいつ？',[
  c('rod','支え方','糸|軽い棒'),r('v','最下点の速さ',2,8,.1,6.5,'m/s'),r('R','半径',.6,1.4,.1,1,'m'),mass('m','質量',1)
 ],{
- len:s=>vertical(s).end,pace:.3,start:.77,vec:true,trace:true,
+ len:s=>vertical(s).end,continuous:s=>!!vertical(s).cycle,pace:.3,start:.77,vec:true,trace:true,
  presets:[['糸がたるむ',{v:6.5,R:1,rod:0}],['同じ速さで棒に',{v:6.5,R:1,rod:1}],['糸で一周',{v:7.5,R:1,rod:0}]],
  formula:'中心向きの力 N = m(v²/R + g cosθ)　　糸で一周する条件 v底 ≧ √(5gR)',
  note:'角度は最下点から測り、中心向きを正とします。糸の張力がゼロを下回ると放物運動に切り替え、張り直す直前で終了します。棒は圧縮力も伝えます。角運動を0.0008秒間隔で数値積分します。',
  quiz:['最高点で中心向きの力が負でなければ円軌道を保てない場合は？','棒だけが軌道を保てる','糸だけが軌道を保てる','棒は物体を外向きに押せます。糸の張力は負になりません。'],
  task:['糸をたるませずに一周できる最下点の最小速度を求めよう。',3,'最高点で張力がゼロになる極限とエネルギー保存を組み合わせます。'],
  run(s,t){
-   const {R,m,rod}=s,{points,dt,end,free}=vertical(s),i=min(points.length-1,round(t/dt)),q=points[i],X=x=>236+166*x/R,Y=y=>245-166*y/R;
+   const {R,m,rod}=s,{points,dt,end,free,cycle}=vertical(s);
+   const sample=time=>points[min(points.length-1,round((cycle&&time>end?time%cycle:time)/dt))];
+   const q=sample(t),left=max(0,t-end),X=x=>236+166*x/R,Y=y=>245-166*y/R;
    return {v:[['速さ',hypot(q.vx,q.vy),'m/s'],['中心向きの支える力',m*q.N,'N'],['最下点からの高さ',q.y+R,'m'],['糸で一周する下限',sqrt(5*g*R),'m/s']],
     status:q.slack?'糸がたるみ、重力だけで放物線を描きます。':q.N<0?'支える力が負です。棒が外向きに押しています。':(rod?'棒':'糸')+'が物体を中心へ引いています。',
     draw(d){
       d.dashed(()=>d.circle(236,245,166,null,steel),6);
-      if(d.trace)d.path(seq(212,j=>{const z=points[round(i*j/211)];return [X(z.x),Y(z.y)]}),blue,3);
+      if(d.trace)d.path(seq(212,j=>{const z=sample(left+(t-left)*j/211);return [X(z.x),Y(z.y)]}),blue,3);
       const x=X(q.x),y=Y(q.y);
       if(q.slack){
         const h=sqrt(max(0,166**2-hypot(x-236,y-245)**2))/2,a=atan2(y-245,x-236);
@@ -580,8 +587,8 @@ lab('M19','円の途中で糸がたるむのはいつ？',[
       }else d.line(236,245,x,y,wire,rod?8:2.5);
       d.circle(236,245,7,gold);d.ball(x,y,14,hot);d.vec(x,y,x+q.vx*9,y-q.vy*9,gold);
       d.vec(x,y,x-q.x/R*clamp(q.N*4,-90,90),y+q.y/R*clamp(q.N*4,-90,90),green,4);
-      const high=m*(s.v*s.v/R+g)*1.05,p=d.chart(521,94,319,270,0,end,-m*g,high,'時刻 (s)','支える力 (N)',{ny:3});
-      p.data(seq(280,j=>{const z=points[round(i*j/279)];return [z.t,z.N*m]}),green,3);p.mark(q.t,m*q.N);
+      const high=m*(s.v*s.v/R+g)*1.05,p=d.chart(521,94,319,270,left,left+end,-m*g,high,'時刻 (s)','支える力 (N)',{ny:3});
+      p.data(seq(280,j=>{const x=left+(t-left)*j/279;return [x,sample(x).N*m]}),green,3);p.mark(t,m*q.N);
       if(free&&d.trace)d.dash(p.X(free.t),94,p.X(free.t),364,hot);
       d.text('正は引く力、負は押す力',667,442,green,18)
     }}
@@ -745,7 +752,7 @@ lab('M24','氷が融けると、水位は変わる？',[
 lab('M25','一方を振ると、どんなときに振動がよく移る？',[
  r('l','青の長さ',.5,1.5,.05,1,'m'),r('L','橙の長さ',.5,1.5,.05,1,'m'),r('k','結合の強さ',.1,1.2,.1,.5,'s⁻²')
 ],{
- len:40,pace:2.5,start:12,trace:true,axes:['時刻','橙のエネルギー割合'],
+ len:40,continuous:true,pace:2.5,start:12,trace:true,axes:['時刻','橙のエネルギー割合'],
  presets:[['同じ長さ',{l:1,L:1}],['長さが違う',{l:1,L:.7}],['結合を弱める',{l:1,L:1,k:.2}]],
  formula:'x₁″ = −(g/ℓ₁)x₁ − κ(x₁ − x₂)　　x₂″ = −(g/ℓ₂)x₂ − κ(x₂ − x₁)',
  note:'同じ質量の2つの小振幅振り子を、共通の支えによる弱い結合をばねで表して近似します。水平方向の変位を見やすく拡大しています。割合には結合ばねのエネルギーを別に計上します。',
@@ -766,9 +773,9 @@ lab('M25','一方を振ると、どんなときに振動がよく移る？',[
       }
       d.bar(56,408,329,13,P/100,'青',blue,fmt(P,1)+' %');d.bar(56,463,329,13,Q/100,'橙',hot,fmt(Q,1)+' %');
       for(let i=0;i<2;i++){
-        const col=i?hot:blue,z=d.chart(493,75+i*207,358,136,0,40,-1.1,1.1,i?'時刻 (s)':'',i?'橙の変位（相対値）':'青の変位（相対値）',{col,ny:2,xt:!!i});
-        const f=q=>pos(q)[i];if(d.trace)d.fade(.37,()=>z.plot(f,col,2,0,40,500));
-        z.plot(f,col,2.8,0,t,500);z.mark(t,f(t))
+        const from=max(0,t-40),col=i?hot:blue,z=d.chart(493,75+i*207,358,136,from,from+40,-1.1,1.1,i?'時刻 (s)':'',i?'橙の変位（相対値）':'青の変位（相対値）',{col,ny:2,xt:!!i});
+        const f=q=>pos(q)[i];if(d.trace)d.fade(.37,()=>z.plot(f,col,2,from,from+40,500));
+        z.plot(f,col,2.8,from,t,500);z.mark(t,f(t))
       }
     }}
  }
@@ -835,7 +842,7 @@ lab('M27','右上に引いたのに、左に転がるのはなぜ？',[
 lab('M28','自転を速めると、こまの軸はどう動く？',[
  r('f','自転の振動数',10,50,1,22,'Hz'),r('l','支点から重心まで',2,8,.5,5,'cm'),r('a','鉛直からの傾き',15,63,1,37,'°'),c('dir','自転の向き','正|逆')
 ],{
- len:24,loop:true,start:2,pace:1,trace:true,vec:true,
+ len:24,continuous:true,start:2,pace:1,trace:true,vec:true,
  presets:[['遅い自転',{f:10}],['速い自転',{f:46}],['自転を逆に',{dir:1}]],
  formula:'L ≈ Iω　　τ = mgℓ sinθ　　Ω ≈ mgℓ/(Iω)',
  note:'質量0.20 kg、軸まわりの慣性モーメント0.0010 kg·m²。高速自転し、傾きが一定の定常歳差近似です。章動と摩擦を無視します。円盤上の自転の目印だけを1/80の速さで示します。',

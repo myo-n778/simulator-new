@@ -331,6 +331,12 @@ async function check(v, context) {
       );
       s.formulas = "KaTeX";
     }
+    if (v.id === "wave-reflection") {
+      assert.equal(await p.locator("#time").inputValue(), "0");
+      // At zero the wave has not yet entered the string.
+      await p.locator("#time").fill("0.75");
+      await wait(p, 90);
+    }
     s.before = await acquire();
     assert(s.before, "blank before change");
     if (v.id === "meter-lab") {

@@ -258,25 +258,29 @@ lab('E04','同じ磁石を速く動かすと、検流計の振れは？',[
     }}
  }
 });
-function motor(s,t){
+function motor(s,t,u){
  const B=s.p?-1:1,pol=s.b?-1:1,d=1/240;let q=.21,w=0;
  const I=a=>pol*(s.r?1:cos(a)>=0?1:-1);
- for(let j=0;j<round(t/d);j++){
+ const key=[s.p,s.b,s.r,s.I].join(),step=round(t/d),prev=u.data.motor;
+ const resume=prev?.key===key&&prev.step<=step;
+ if(resume){q=prev.q;w=prev.w}
+ for(let j=resume?prev.step:0;j<step;j++){
    const torque=2.8*B*s.I*I(q)*cos(q);w+=d*(torque-.83*w);q+=w*d
  }
+ u.data.motor={key,step,q,w};
  return {q,w,B,I:I(q),N:2.8*B*s.I*I(q)*cos(q)}
 }
 lab('E05','半回転ごとに電流を反転させるのはなぜ？',[
  c('p','磁場','左から右|右から左'),c('b','電池の向き','正向き|逆向き'),c('r','電流の切り替え','整流子あり|整流子なし'),r('I','電流の大きさ',0,3,.1,1.5,'A')
 ],{
- len:10,start:1.36,pace:.72,vec:true,trace:true,yaw:-.58,pitch:.37,
+ len:10,continuous:true,start:1.36,pace:.72,vec:true,trace:true,yaw:-.58,pitch:.37,
  presets:[['整流子あり',{r:0}],['整流子なし',{r:1}],['電池を反転',{b:1,p:0,r:0}],['両方を反転',{b:1,p:1,r:0}]],
  formula:'F = Iℓ × B　　τ = 2.8 I cosθ　　J dω/dt = τ − 0.83ω',
  note:'磁場は一様、長辺は回転軸に平行です。力のモーメントは相対単位で磁場の向きも含めます。J = 1 のモデルで粘性抵抗を入れ、初期角12°、静止から始めます。整流子ありでは半回転ごとにコイル電流を反転します。',
  quiz:['電池と磁場をどちらも反転したとき、回転方向は？','変わらない','逆になる','電流と磁場が両方反転すると、導線が受ける力は元の向きです。'],
  task:['角速度の大きさから毎秒の回転数を求めよう。',3,'角速度の絶対値を2πで割ります。'],
- run(s,t){
-   const {q,w,B,I,N}=motor(s,t),P=(x,z)=>[x*cos(q),x*sin(q),z];
+ run(s,t,u){
+   const {q,w,B,I,N}=motor(s,t,u),P=(x,z)=>[x*cos(q),x*sin(q),z];
    return {v:[['角速度',w,'rad/s'],['長辺の電流',I*s.I,'A'],['モーメント',N,'相対値'],['回転数',abs(w)/tau,'回/s',3]],
     status:s.I===0?'電流がゼロなので回りません。':s.r?'整流子なしでは力のモーメントが逆転し、やがて釣り合う向きに止まります。':'半回転ごとにコイルの電流が反転し、同じ向きの回転を保ちます。',
     draw(d){
@@ -983,7 +987,7 @@ lab('E26','電荷がゼロになる瞬間、エネルギーはどこにある？
  r('C','電気容量',1,25,.5,10,'µF'),r('L','自己インダクタンス',5,120,5,40,'mH'),r('U','充電電圧',1,15,.5,6,'V'),
  action('コイルにつなぐ',(s,u)=>u.at(0,true))
 ],{
- len:s=>periodLC(s)*2,pace:s=>periodLC(s)/5,timeUnit:'ms',start:.6,loop:true,vec:true,trace:true,
+ len:s=>periodLC(s)*2,pace:s=>periodLC(s)/5,timeUnit:'ms',start:.6,continuous:true,vec:true,trace:true,
  presets:[['充電直後',{},0],['1/4周期',{},s=>periodLC(s)/4],['1/2周期',{},s=>periodLC(s)/2],['3/4周期',{},s=>.75*periodLC(s)]],
  formula:'T = 2π√(LC)　　Q = CU₀ cos ωt　　I = −dQ/dt　　Q²/(2C) + LI²/2 = 一定',
  note:'抵抗のない振動回路です。上の極板にたまる電荷を Q、そこから時計回りに流れ出す電流を正とします。グラフは各振幅を1、下の帯は全エネルギーを1として表示。充電電圧の帯は最大15 Vです。1周期を5秒に延ばしています。',
@@ -1006,9 +1010,9 @@ lab('E26','電荷がゼロになる瞬間、エネルギーはどこにある？
       if(abs(q)>.08)for(let j=-2;j<=2;j++)d.vec(114+22*j,217-(4+.5*U)*q,114+22*j,217+(4+.5*U)*q,hot,2.6,6);
       d.text('電流 I',235,47,green);
       d.bar(155,312,154,9,U/15,'充電電圧',gold,fmt(U,1)+' V');
-      const z=d.chart(494,86,356,236,0,2,-1.1,1.1,'時刻 / 周期','電荷・電流（規格化）',{ny:2});
+      const from=max(0,t/T-2),z=d.chart(494,86,356,236,from,from+2,-1.1,1.1,'時刻 / 周期','電荷・電流（規格化）',{ny:2});
       for(const [fn,col] of [[cos,gold],[sin,green]]){
-        if(d.trace)d.fade(.34,()=>z.plot(x=>fn(tau*x),col));z.plot(x=>fn(tau*x),col,3,0,t/T);z.mark(t/T,fn(w*t),col)
+        if(d.trace)d.fade(.34,()=>z.plot(x=>fn(tau*x),col));z.plot(x=>fn(tau*x),col,3,from,t/T);z.mark(t/T,fn(w*t),col)
       }
       d.text('電荷',735,42,gold,18);d.text('電流',823,42,green,18);
       d.bar(53,431,365,19,q*q,'電場のエネルギー',hot,fmt(E*q*q,1)+' µJ');
@@ -1021,14 +1025,17 @@ lab('E27','同じ電流が流れているのに、電圧の山はなぜずれる
  r('a','カーソル A',0,40,.1,5,'ms'),r('b','カーソル B',0,40,.1,10,'ms'),
  action('電流の山と次の山を選ぶ',(s,u)=>u.set({a:250/s.f,b:(s.p===1?1000:s.p===0?250:500)/s.f}))
 ],{
- len:40,timeUnit:'ms',pace:3,start:4,loop:true,trace:true,showTicks:true,hint:'波形上の縦線をドラッグ。A から B までの時刻差を測る',
+ len:40,timeUnit:'ms',pace:3,start:4,continuous:true,trace:true,showTicks:true,hint:'波形上の縦線をドラッグ。A から B までの時刻差を測る',
  presets:[['抵抗',{p:0,a:5,b:5,f:50},5],['コイルの進み',{p:1,a:5,b:0,f:50},5],['コンデンサーの遅れ',{p:2,a:5,b:10,f:50},5],['全波形',{p:3,f:50,a:5,b:10},5]],
  formula:'Vᴿ = RI　　Vᴸ = L dI/dt　　Vᶜ = Q/C　　カーソル間の角度 = 360° f (tᴮ − tᴬ)',
  note:'直列回路の定常正弦波。各ピークを1に規格化して比較します。電流の山をA、電圧の山をBとすると、Bの方が早いとき時間差は負で、電圧は進みます。回転矢印の上向き成分がその瞬間の値です。',
  quiz:['コンデンサーの電圧の山は、電流の山より？','1/4周期遅い','1/4周期早い','電流は電荷の時間変化率で、電荷が最大のとき電流はゼロです。'],
  task:['AからBへの時間差を、符号付きの角度に換算しよう。',1,'ms を s に直して周波数を掛け、1周期を360°に換算します。'],
  run({p,f,a,b},t){
-   const w=tau*f*.001,q=w*t;
+   // 時間差を読むカーソルは0〜40 msに固定し、掃引線を同位相の位置へ送る。
+   const w=tau*f*.001,q=w*t,period=1000/f;
+   const sweepSpan=period*Math.floor(40/period);
+   const sweep=t<=40?t:t-sweepSpan*Math.ceil((t-40)/sweepSpan);
    return {v:[['B − A',b-a,'ms',1],['時間差の角度',.36*f*(b-a),'°'],['周期',1000/f,'ms'],['1/4周期',250/f,'ms']],
     status:['抵抗の電圧は電流と同位相です。','コイルの電圧は電流より90°進みます。','コンデンサーの電圧は電流より90°遅れます。','電流は白い破線。コイルとコンデンサーの電圧は互いに逆位相です。'][p],
     draw(d,u){
@@ -1038,13 +1045,13 @@ lab('E27','同じ電流が流れているのに、電圧の山はなぜずれる
       d.text('回転ベクトル',x,45);
       for(let j of [0,1,2])if(p===j||p===3){
         const A=phases[j],col=cols[j],h=q+A;
-        z.plot(t=>sin(w*t+A),col,3,0,40,400);z.point(t,sin(h),col,6);
+        z.plot(t=>sin(w*t+A),col,3,0,40,400);z.point(sweep,sin(h),col,6);
         d.arrow(x,y,x+108*cos(h),y-108*sin(h),col,4.5);
         if(d.trace)d.dash(x+108*cos(h),y-108*sin(h),x,y-108*sin(h),col)
       }
       d.dashed(()=>z.plot(t=>sin(t*w),ink,2.3,0,40,450));
       d.dashed(()=>d.arrow(x,y,x+93*cos(q),y-93*sin(q),ink,2.3));
-      d.dash(z.X(t),104,z.X(t),355,green,2);
+      d.dash(z.X(sweep),104,z.X(sweep),355,green,2);
       for(const [id,v,col] of [['a',a,gold],['b',b,cyan]]){
         const X=z.X(v),Y=id==='a'?37:78;
         d.line(X,Y,X,355,col,1.8);d.circle(X,Y,17,base,col);d.text(id.toUpperCase(),X,Y,col,19);
@@ -1092,7 +1099,7 @@ lab('E29','電子の細かな動きと、電流をつくる動きは同じ？',[
  r('E','導線内の電場',-2,2,.1,.8,'V/m'),r('S','断面積',.1,3,.1,1,'mm²'),r('n','自由電子密度',1,9,.5,8,'×10²⁸ /m³'),c('p','運動の表示','両方|平均だけ|不規則だけ'),
  action('電場を反転',(s,u)=>u.set({E:-s.E},0,true))
 ],{
- len:8,pace:.7,start:2,trace:true,vec:true,
+ len:8,continuous:true,pace:.7,start:2,trace:true,vec:true,
  presets:[['電場なし',{E:0,p:0}],['平均を追う',{p:1,E:.8}],['電場を反転',{p:0,E:-.8}]],
  formula:'v電子 = −μE　　I = −neSv電子',
  note:'電子の移動度を 0.004 m²/(V·s) とした模型です。周期境界で端から出た電子は反対側に戻ります。不規則運動は逆位相の組で模式化し、実際の速さの比は再現しません。「不規則だけ」は平均移動を引いた表示で、メーターは元の電流です。',
@@ -1110,7 +1117,7 @@ lab('E29','電子の細かな動きと、電流をつくる動きは同じ？',[
         for(let j=0;j<round(5*n+4);j++){
           const x=rnd()*816,y=222+(rnd()-.5)*(H-47),a=rnd()*tau,b=rnd()*tau;
           for(const k of [-1,1]){
-            const X=q=>42+((816+x+(p===2?0:v*q*10)+(p===1?0:k*20*sin(a+13*q+sin(b+17*q))))%816);
+            const X=q=>42+(((816+x+(p===2?0:v*q*10)+(p===1?0:k*20*sin(a+13*q+sin(b+17*q))))%816+816)%816);
             const Y=q=>y+k*(p===1?5:15*cos(b+13*q+sin(a+23*q)));
             if(d.trace&&j<5){
               const q=seq(19,i=>max(0,t-.32+.32*i/18));q.slice(1).forEach((e,i)=>{if(abs(X(e)-X(q[i]))<90)d.line(X(e),Y(e),X(q[i]),Y(q[i]),steel,1.5)})
@@ -1130,7 +1137,7 @@ lab('E30','粒子がない場所が、なぜ正の電荷のように動く？',[
  c('p','半導体','真性|n型（ドナー）|p型（アクセプター）',2),c('dir','電場の向き','左|なし|右',2),r('U','電場の強さ',.5,2,.25,1,'相対値'),
  action('電場を反転',(s,u)=>u.set({dir:2-s.dir},0,true))
 ],{
- len:8,pace:.7,start:1.5,vec:true,trace:true,
+ len:8,continuous:true,pace:.7,start:1.5,vec:true,trace:true,
  presets:[['余った電子',{p:1,dir:2}],['正孔を追う',{p:2,dir:2}],['ドリフトなし',{dir:1}]],
  formula:'電流密度 J = e(nμₙ + pμₚ)E　　電子の移動と正孔の移動は逆向き',
  note:'上は伝導電子、下は価電子の席を並べた模式図です。上下は別々の拡大図で、互いの位置に対応はありません。キャリア数は説明用で、少数キャリアや熱運動は省略しています。正孔の変位は格子の間隔が1の相対値です。',
@@ -1184,7 +1191,7 @@ function rectifier({f,p,C,R,U}){
 lab('E31','波と波の間で、コンデンサーはどれだけ放電する？',[
  c('p','整流方式','半波|全波',1),r('C','平滑用の電気容量',0,120,2,22,'µF'),r('R','負荷抵抗',.2,5,.2,1,'kΩ'),r('f','交流周波数',40,80,5,50,'Hz'),r('U','入力電圧の最大値',2,20,1,10,'V')
 ],{
- len:s=>3000/s.f,timeUnit:'ms',pace:5,start:18,trace:true,
+ len:s=>3000/s.f,continuous:true,timeUnit:'ms',pace:5,start:18,trace:true,
  presets:[['半波のみ',{p:0,C:0}],['全波のみ',{p:1,C:0}],['平滑する',{p:1,C:22,R:1}],['大きな容量',{p:1,C:100,R:1}]],
  formula:'非導通の間　V = V₀ exp(−Δt/RC)　　リプル幅 = V最大 − V最小',
  note:'理想ダイオード・内部抵抗なし、充電を何度も繰り返した定常波形。ダイオード電流がゼロになる時点から放電させ、次に整流電圧が上回るまで負荷に電流を流します。横軸は3周期分です。',
@@ -1195,10 +1202,10 @@ lab('E31','波と波の間で、コンデンサーはどれだけ放電する？
    return {v:[['出力電圧',y,'V'],['最低電圧',valley,'V'],['リプル幅',U-valley,'V',3],['負荷電流',y/R,'mA']],
     status:C?y>rect(t)+.00001?'ダイオードは非導通。コンデンサーから負荷に電流が流れます。':'入力側が負荷を支え、コンデンサー電圧は整流波形に沿います。':'平滑なし。出力電圧は山の間でゼロになります。',
     draw(d,u){
-      const z=d.chart(86,158,744,255,0,3000/f,-U*1.1,U*1.1,'時刻 (ms)','電圧 (V)',{nx:6});
-      z.plot(x=>U*sin(w*x),steel,3,0,3000/f,400);
-      if(d.trace)d.dashed(()=>z.plot(rect,blue,2.5,0,3000/f,450));
-      z.plot(value,gold,3.5,0,3000/f,660);z.mark(t,y,gold);
+      const from=max(0,t-3000/f),to=from+3000/f,z=d.chart(86,158,744,255,from,to,-U*1.1,U*1.1,'時刻 (ms)','電圧 (V)',{nx:6});
+      z.plot(x=>U*sin(w*x),steel,3,from,to,400);
+      if(d.trace)d.dashed(()=>z.plot(rect,blue,2.5,from,to,450));
+      z.plot(value,gold,3.5,from,to,660);z.mark(t,y,gold);
       d.dash(86,z.Y(valley),837,z.Y(valley),hot);d.dim(843,z.Y(valley),843,z.Y(U),'',hot,10);
       d.text('入力',217,128,muted,18);d.text('整流後',329,128,blue,18);d.text('出力',453,128,gold,18);d.text('最低電圧',743,128,hot,18);
       d.rect(73,25,161,68,base,blue);d.text(p?'全波整流':'半波整流',154,59,blue);
@@ -1210,7 +1217,7 @@ lab('E31','波と波の間で、コンデンサーはどれだけ放電する？
 lab('E32','光の進む向きを、電場と磁場の向きから決められる？',[
  c('p','観察する場','両方|電場 E|磁場 B'),c('dir','進行方向','＋x|−x'),r('A','電場の振幅',.25,2,.05,1,'V/m'),r('l','波長',1,4,.1,2,'m'),r('a','偏光の角度',0,180,5,0,'°')
 ],{
- len:s=>s.l/.299792458*2,pace:s=>s.l/.299792458/5,timeUnit:'ns',loop:true,start:.6,vec:true,trace:true,yaw:-.54,pitch:.47,
+ len:s=>s.l/.299792458*2,pace:s=>s.l/.299792458/5,timeUnit:'ns',continuous:true,start:.6,vec:true,trace:true,yaw:-.54,pitch:.47,
  presets:[['電場だけ',{p:1}],['磁場だけ',{p:2}],['同時に見る',{p:0}],['逆に進む波',{dir:1,p:0}]],
  formula:'B₀ = E₀/c　　λf = c　　進行方向は E × B の向き',
  note:'真空を進む直線偏光の平面波の一断面です。電場と磁場は別の尺度で描きます。色がついた帯は振動面の補助です。偏光角0°では電場は +y、磁場は +z 向きを正とし、偏光角を変えると両方の基準軸を同じ角度だけ回します。進行方向を逆転すると磁場の符号が反転します。1周期を5秒で示します。',

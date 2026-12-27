@@ -447,7 +447,7 @@ lab('T13','終点が同じでも、気体のした仕事は同じ？',[
 lab('T14','熱機関を逆に回すと、熱はどちらへ移る？',[
  c('rev','回す向き','熱機関|冷凍機'),r('H','高温熱源',400,750,10,600,'K'),r('L','低温熱源',220,350,10,300,'K'),r('Q','高温側の熱量',300,1200,50,800,'J')
 ],{
- len:8,start:2.7,pace:1,loop:true,trace:true,
+ len:8,start:2.7,pace:1,continuous:true,trace:true,
  presets:[['熱機関',{rev:0}],['逆サイクル',{rev:1}],['温度差を縮める',{H:400,L:340}]],
  formula:'Q低/Q高 = T低/T高　　W = Q高 − Q低　　η = W/Q高　　冷凍機の成績係数 = Q低/W',
  note:'可逆なカルノーサイクル1周の収支です。右は温度とエントロピーの図で、長方形の面積が正味仕事の大きさを表します。経過時間はサイクルを見やすくするための模式的な時間です。',
@@ -469,7 +469,7 @@ lab('T14','熱機関を逆に回すと、熱はどちらへ移る？',[
       const z=d.chart(525,97,310,283,0,S*1.15,0,800,'エントロピー変化 (J/K)','温度 (K)');
       const path=[[0,H],[S,H],[S,L],[0,L],[0,H]];if(rev)path.reverse();
       if(d.trace)z.area(()=>H,0,S,green+'40',L);z.data(path,green,3);
-      const k=min(3,floor(t/2)),f=t/2-k,A=path[k],B=path[k+1];
+      const phase=t>8?t%8:t,k=min(3,floor(phase/2)),f=phase/2-k,A=path[k],B=path[k+1];
       d.arrow(z.X(A[0]),z.Y(A[1]),z.X(B[0]),z.Y(B[1]),gold,4);
       z.point(mix(A[0],B[0],f),mix(A[1],B[1],f),gold,8);d.text('面積 ＝ 仕事の大きさ',694,454,green,17)
     }}
@@ -649,7 +649,7 @@ function engine({a,H,L}){
 lab('T20','高温側へ気体を送るタイミングで、仕事はどう変わる？',[
  r('a','体積変化との位相差',-180,180,5,90,'°'),r('H','高温部',400,800,20,600,'K'),r('L','低温部',240,360,10,300,'K')
 ],{
- len:6,loop:true,start:1.44,trace:true,vec:true,axes:['体積変化との位相差','1周の仕事'],
+ len:6,continuous:true,start:1.44,trace:true,vec:true,axes:['体積変化との位相差','1周の仕事'],
  presets:[['膨張中に加熱',{a:90}],['位相差ゼロ',{a:0}],['タイミングを逆に',{a:-90}]],
  formula:'p = nR/(V高/T高 + V低/T低)　　1周の仕事 W = ∮p dV',
  note:'高温側と低温側の圧力が共通な理想気体0.048 molについての簡略モデルです。左がディスプレーサー、右が仕事を取り出すピストンです。体積と高温側体積比を別々の正弦波で指定し、1周の仕事を240区間で積分します。実機の熱損失や始動は扱いません。',
@@ -671,7 +671,7 @@ lab('T20','高温側へ気体を送るタイミングで、仕事はどう変わ
       d.vec(416,268,416,268-80*sin(a),gold,4);
       const z=d.chart(513,85,333,290,.7,1.6,0,420,'体積 (L)','圧力 (kPa)');
       const data=path.map(x=>[x.V,x.p]);if(d.trace)z.data(data,steel,2,green+'25');
-      z.data(data.slice(0,1+floor(240*t/6)),green,4);z.point(V,p,gold,8);
+      z.data(data.slice(0,1+floor(240*(t>6?t%6:t)/6)),green,4);z.point(V,p,gold,8);
       const B=at(a+.15);d.arrow(z.X(V),z.Y(p),z.X(B.V),z.Y(B.p),gold,3,12);
       d.text('一周の面積と回転方向に注目',688,452,muted,18)
     }}

@@ -48,11 +48,17 @@ async function interact(id){
   const wait=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));
   assert(b.id===id&&$('number').innerText===id,'mismatched id');
   assert($('title').textContent===b.meta.title&&$('question').textContent===D.question,'title');
-  pause();const first=valid('start');
+  assert(b.time===0&&!b.u.playing,'open paused at zero');
+  const first=valid('start');
   assert($('camera').hidden!==b.meta.three,'camera');
   assert($('clock').hidden===(!D.len||!!D.idle?.(b.s,b.u)),'clock');
   assert(inputs.length===document.querySelectorAll('#inputs .control').length,'controls');
   if(D.len){
+    if(D.start>0&&!D.idle?.(b.s,b.u)){
+      assert(!$('sampleTime').hidden,'missing example time');
+      click('sampleTime');assert(Math.abs(b.time-Math.min(D.start,b.u.duration))<1e-8&&!b.u.playing,'example time');
+      valid('example time');
+    }
     click('rewind');assert(b.time===0,'rewind');const t0=valid('start time');
     click('step');assert(b.time>0&&!b.u.playing,'frame');
     range('seek',376);assert(Math.abs(b.time-b.u.duration*.376)<1e-5,'seek');
@@ -64,7 +70,10 @@ async function interact(id){
   }
   init();
   for(const c of inputs){
-    init();let enabled=false,changed=false,metric=false,tests=0;
+    init();assert(b.time===0&&!b.u.playing,'reset to zero');
+    // When the phenomenon has not started at time zero, inspect the same demonstration instant too.
+    if(D.len&&D.start>0&&!$('sampleTime').hidden)click('sampleTime');
+    let enabled=false,changed=false,metric=false,tests=0;
     const before=valid('input baseline'),v=$('metrics').textContent;
     for(const x of c.type==='range'?[c.lo,c.hi]:c.options.map((_,j)=>j)){
       if(!set(c.key,x))continue;
@@ -124,6 +133,11 @@ async function interact(id){
   assert($('correct').hidden&&b.d.hidden,'wrong quiz answer accepted');good.click();
   assert(!$('correct').hidden&&!b.d.hidden&&$('feedback').textContent.includes('正解'),'quiz correct not shown');rr.quiz=true;
   mode(3);
+  if(id==='A15'){
+    assert(b.time===0&&$('response').hidden&&b.model.v[2][1]==='未測定','no rate at time zero');
+    click('sampleTime');
+    assert(b.time>0&&!b.u.playing&&Number.isFinite(b.model.v[2][1]),'valid measurement time');
+  }
   const hidden=Lab.exercise.hidden[id];
   if(hidden)assert(document.querySelector('[data-key="'+hidden+'"]').hidden,'answer visible');
   assert($('correct').hidden&&b.d.hidden&&$('answer')&&!$('response').hidden,'new task');
@@ -146,6 +160,7 @@ async function interact(id){
   if(id==='E19'){range('opt-x',100);assert($('response').hidden,'endpoint not excluded');range('opt-x',60);assert(!$('response').hidden,'interior not restored')}
   mode(0);init();assert(!$('read').disabled&&$('read').checked,'readings not restored');
   assert(D.init||JSON.stringify(b.s)===JSON.stringify(Lab.setup(D))||D.adjust,'reset');
+  assert(b.time===0&&!b.u.playing,'reset clock');
   assert(valid('reset')===first||b.u.run>1,'reset canvas');
   return rr
 }

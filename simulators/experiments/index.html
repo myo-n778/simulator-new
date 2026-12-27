@@ -82,7 +82,7 @@
         <div class="line" id="clock" hidden>
           <div class="line"><button id="play" class="primary">再生</button><button id="rewind" aria-label="最初に戻す" title="最初に戻す">|◀</button><button id="step" title="コマ送り" aria-label="コマ送り">▷|</button></div>
           <input type="range" min="0" max="1000" value="0" id="seek" aria-label="時刻を指定">
-          <output id="time" for="seek"></output>
+          <span id="clockReading"><output id="time" for="seek"></output><small id="runMode"></small></span>
           <select id="speed" aria-label="再生速度"><option value=".125">⅛ 倍</option><option value=".25">¼ 倍</option><option value=".5">½ 倍</option><option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="4">4 倍</option></select>
         </div>
         <div id="metrics" class="stats" aria-label="測定値"></div>
@@ -96,7 +96,7 @@
         <div id="response"></div>
         <p id="feedback" role="status"></p>
       </section>
-      <div class="line head"><h2>条件を変える</h2><button id="reset">↺ 初期化</button></div>
+      <div class="line head"><h2>条件を変える</h2><div class="line tools"><button id="sampleTime" hidden title="現象が見やすい時刻に移動して一時停止">見本の時刻</button><button id="reset">↺ 初期化</button></div></div>
       <div id="inputs"></div>
       <div id="buttons" class="choices"></div>
       <section id="presets"><h3>試してみよう</h3><div class="choices" id="examples"></div></section>

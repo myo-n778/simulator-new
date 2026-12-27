@@ -33,7 +33,7 @@ function tone(s,u){
 lab('W01','波形の一点は、次の瞬間に上がる？ 下がる？',[
  c('dir','波が進む向き','右向き|左向き'),r('x','観測点',0,8,.05,3,'m'),r('A','振幅',.1,1,.1,.7,'m'),r('L','波長',1,5,.1,3,'m'),r('f','振動数',.5,2,.1,1,'Hz')
 ],{
- len:4,loop:true,pace:.35,trace:true,vec:true,hint:'上の波形を押して観測点を移動',
+ len:4,continuous:true,pace:.35,trace:true,vec:true,hint:'上の波形を押して観測点を移動',
  init(s,u){u.data.offset=0},
  adjust(s,key,u,prev){if(key==='dir'&&s.dir!==prev.dir)u.data.offset+=(s.dir?-2:2)*s.f*u.t},
  presets:[['右向き・同じ形',(s,u)=>{u.data.offset=0;u.set({dir:0},0,false);u.data.offset=0;u.render()}],['左向き・同じ形',(s,u)=>{u.set({dir:1},0,false);u.data.offset=0;u.render()}],['1周期を観察',{},0,true]],
@@ -52,8 +52,8 @@ lab('W01','波形の一点は、次の瞬間に上がる？ 下がる？',[
       const X=z.X(x),Y=z.Y(F(x,t));z.mark(x,F(x,t));d.vec(X,Y,X,Y-v/(tau*f)*51,hot,4);d.circle(X,Y,7,gold);
       d.arrow(666-sign*54,28,666+sign*54,28,blue,4);d.text('進行方向',552,28,blue,17);
       d.zone(69,41,773,162,(i,j)=>u.set({x:8*(i-84)/743}));
-      const w=d.chart(84,285,743,133,0,4,-1.1,1.1,'時刻 t (s)','観測点の時間変化  y (m)',{ny:2,col:gold});
-      d.fade(.35,()=>w.plot(q=>F(x,q),gold,2,0,4,300));w.plot(q=>F(x,q),gold,3.3,0,t,240);w.mark(t,F(x,t));
+      const from=max(0,t-4),w=d.chart(84,285,743,133,from,from+4,-1.1,1.1,'時刻 t (s)','観測点の時間変化  y (m)',{ny:2,col:gold});
+      d.fade(.35,()=>w.plot(q=>F(x,q),gold,2,from,from+4,300));w.plot(q=>F(x,q),gold,3.3,from,t,240);w.mark(t,F(x,t));
       if(d.trace)d.text('破線は少し後の波形',491,218,muted,16)
     }}
  }
@@ -88,33 +88,58 @@ function ripple(s,t,u){
   const mask=(x,z)=>s.mode===1?abs(x-56)<=1&&abs(z-41)>s.gap/2:s.mode===2?abs(x-71-.47*(z-41))<=1.5&&z>10&&z<72:false;
   const uid=[s.mode,s.h,s.sh,s.gap,s.f,s.angle].join('/'),frame=round(t/dt);
   let a=u.data.ripple;
-  if(!a||a.key!==uid||a.step>frame){
+  if(!a||a.key!==uid){
     const sp=new Float32Array(N),damp=new Float32Array(N);
     for(let z=0;z<NZ;z++)for(let x=0;x<NX;x++){
       const i=x+NX*z;sp[i]=mask(x,z)?0:g*.001*(s.mode===0&&x>62?s.sh:s.h);
       const edge=min(x,NX-x-1,z,NZ-z-1);
       damp[i]=.0015+.17*max(0,1-edge/11)**2
     }
-    a=u.data.ripple={key:uid,step:0,y:new Float32Array(N),prev:new Float32Array(N),sp,damp}
+    // 水深と障害物から決まる4方向の係数は時刻に依存しない。
+    const edges=new Float64Array(4*N);
+    for(let i=NX+1;i<N-NX-1;i++){
+      if(!sp[i])continue;
+      const j=4*i;
+      if(sp[i-1])edges[j]=.5*(sp[i-1]+sp[i]);
+      if(sp[i+1])edges[j+1]=.5*(sp[i+1]+sp[i]);
+      if(sp[i-NX])edges[j+2]=.5*(sp[i-NX]+sp[i]);
+      if(sp[i+NX])edges[j+3]=.5*(sp[i+NX]+sp[i]);
+    }
+    a=u.data.ripple={key:uid,step:0,y:new Float32Array(N),prev:new Float32Array(N),sp,damp,edges,saved:[],stride:200}
   }
-  const {sp,damp}=a;
+  // バーを戻しても毎回0秒から計算し直さない。復元用に最大16組の連続した2時刻を保持する。
+  let checkpoint;
+  for(const saved of a.saved)if(saved.step<=frame)checkpoint=saved;
+  if(a.step>frame||checkpoint?.step>a.step){
+    a.step=checkpoint?.step||0;
+    if(checkpoint){a.y.set(checkpoint.y);a.prev.set(checkpoint.prev)}
+    else{a.y.fill(0);a.prev.fill(0)}
+  }
+  const {sp,damp,edges}=a;
   while(a.step<frame){
     const y=a.y,next=a.prev,q=++a.step*dt;
     for(let z=1;z<NZ-1;z++)for(let x=1;x<NX-1;x++){
-      const i=x+z*NX,v=y[i],c2=sp[i];if(!c2)continue;
-      let flux=0;
-      for(const j of [i-1,i+1,i-NX,i+NX])if(sp[j])flux+=.5*(sp[j]+c2)*(y[j]-v);
+      const i=x+z*NX,v=y[i],j=4*i;
+      const flux=edges[j]*(y[i-1]-v)+edges[j+1]*(y[i+1]-v)
+                +edges[j+2]*(y[i-NX]-v)+edges[j+3]*(y[i+NX]-v);
       const loss=damp[i];next[i]=(2-loss)*v-(1-loss)*next[i]+k*flux;
       if(x===11&&z>4&&z<NZ-5)next[i]=sin(tau*s.f*(q-(z-41)*dx*sin(s.angle*rad)/c))*min(1,q*4)*min(1,(z-4)/7,(NZ-5-z)/7)
     }
-    a.prev=y;a.y=next
+    a.prev=y;a.y=next;
+    if(a.step%a.stride===0&&a.step>(a.saved.at(-1)?.step||0)){
+      a.saved.push({step:a.step,y:a.y.slice(),prev:a.prev.slice()});
+      if(a.saved.length===16){
+        a.stride*=2;
+        a.saved=a.saved.filter(p=>p.step%a.stride===0);
+      }
+    }
   }
   return {NX,NZ,y:a.y,sp,c}
 }
 lab('W03','境界や障害物で、水面の波はどう変わる？',[
  c('mode','水槽に置くもの','浅い領域|すき間|反射板'),r('h','深い側の水深',10,28,1,20,'mm'),r('sh','浅い側の水深',3,9,1,5,'mm'),r('gap','すき間の幅',4,32,2,10,'目盛'),r('f','振動数',1,3,.25,2,'Hz'),r('angle','入射方向',-32,32,1,18,'°')
 ],{
- len:8,start:3.8,pace:.65,pitch:.88,yaw:-.28,trace:true,
+ len:8,continuous:true,start:3.8,pace:.65,pitch:.88,yaw:-.28,trace:true,
  disable:(s,k)=>k==='sh'&&s.mode!==0||k==='gap'&&s.mode!==1,
  presets:[['屈折',{mode:0,angle:24},4.8],['回折',{mode:1,gap:6,angle:0},4],['反射',{mode:2,angle:0},3],['波を出す',{},0,true]],
  formula:'浅水波近似 v = √(gh)　　λ = v/f　　sinθ₁/v₁ = sinθ₂/v₂',
@@ -153,7 +178,7 @@ lab('W04','隣り合う共鳴位置から、音速を求めよう',[
    u.set({f},0,true)
  })
 ],{
- len:s=>4/s.f,start:.0004,pace:s=>.55/s.f,precision:5,loop:true,trace:true,axes:['空気柱の長さ','応答の大きさ'],
+ len:s=>4/s.f,start:.0004,pace:s=>.55/s.f,precision:5,continuous:true,trace:true,axes:['空気柱の長さ','応答の大きさ'],
  hint:'左の水面をドラッグ ・ 分子の振動はスロー表示',
  presets:[['85 cm・補正なし',{L:85,f:100,c:340,corr:0,r:2.5}],['85 cm・補正あり',{L:85,f:98.24,c:340,corr:1,r:2.5}]],
  formula:'Lₙ + δ = (2n − 1)λ/4　　δ = 0 または 0.61r　　c = 2f(L₂ − L₁)',
@@ -267,7 +292,7 @@ lab('W05','スクリーンにくっきり映る位置を探そう',[
 lab('W06','密な場所は、変位の山と一致する？',[
  r('x','選んだ粒子の平衡位置',0,8,.1,3,'m'),r('L','波長',1.6,4,.2,3,'m'),r('A','変位の振幅',.04,.22,.01,.16,'m'),r('f','振動数',.5,2,.1,1,'Hz')
 ],{
- len:4,loop:true,start:.45,pace:.3,trace:true,vec:true,hint:'粒子の列を押して選択',
+ len:4,continuous:true,start:.45,pace:.3,trace:true,vec:true,hint:'粒子の列を押して選択',
  presets:[['最も密な所',{x:1.5,L:3},0],['変位の山',{x:.75,L:3},0],['動かして見る',{}]],
  formula:'ξ = A sin[2π(x/λ − ft)]　　局所の密度比 = 1/(1 + ∂ξ/∂x)',
  note:'横軸は粒子の平衡位置です。右への変位をグラフでは上向きに移します。振幅は変位の勾配の絶対値が1を超えない範囲です。',
@@ -299,7 +324,7 @@ lab('W07','弦の共鳴から、未知の線密度を測ろう',[
  c('kind','弦の種類','弦A|弦B|弦C',1),r('L','弦の長さ',.5,1.5,.05,1,'m'),r('m','おもり',.2,1.2,.1,.5,'kg'),r('f','駆動振動数',10,160,.1,74,'Hz'),
  action('共振の山に合わせる',(s,u)=>{const {n,f0}=stringMode(s);u.set({f:clamp(n,max(1,Math.ceil(10/f0)),min(10,floor(160/f0)))*f0})})
 ],{
- len:s=>8/s.f,pace:s=>.6/s.f,start:.003,loop:true,trace:true,axes:['駆動振動数','応答振幅'],
+ len:s=>8/s.f,pace:s=>.6/s.f,start:.003,continuous:true,trace:true,axes:['駆動振動数','応答振幅'],
  presets:[['基本振動付近',{m:.5,kind:1,L:1,f:24.7}],['腹を3個に',{m:.5,kind:1,L:1,f:74.2}],['共振を外す',{f:65}]],
  formula:'λ = 2L/n　　v = f共鳴 λ　　μ = 張力 / v²',
  note:'両端固定の一様な弦で張力はおもりの重力とします。1〜10次の最も近いモードを代表させ、応答の幅は見やすく設定しています。共鳴付近で測定してください。高速な振動は低速表示です。',
@@ -326,7 +351,7 @@ lab('W07','弦の共鳴から、未知の線密度を測ろう',[
 lab('W08','同じ高さの音でも、音色が変わるのは？',[
  r('f','基本振動数',110,550,5,220,'Hz'),r('b','第2倍音の振幅',0,1,.05,.6),r('d','第3倍音の振幅',0,1,.05,.35),r('e','第4倍音の振幅',0,1,.05,.1),action('合成した音を1.2秒聴く',tone)
 ],{
- len:s=>8/s.f,pace:s=>.45/s.f,timeUnit:'s',precision:5,trace:true,loop:true,
+ len:s=>8/s.f,pace:s=>.45/s.f,timeUnit:'s',precision:5,trace:true,continuous:true,
  presets:[['基本音だけ',{b:0,d:0,e:0},0],['奇数次のみ',{b:0,d:.6,e:0},0],['倍音を重ねる',{b:.65,d:.4,e:.35},0]],
  formula:'y(t) = sin(2πft) + b sin(4πft) + d sin(6πft) + e sin(8πft)',
  note:'各成分は位相をそろえた正弦波です。波形の移動はスロー表示で、発音ボタンは実際の振動数の単音を小さな音で鳴らします。音の振幅は相対値です。',
@@ -381,7 +406,7 @@ lab('W10','管を何cm引くと、音が最も弱くなる？',[
  r('x','引き出し量',0,80,.1,17,'cm'),r('f','振動数',300,1200,10,500,'Hz'),sound,
  action('最初の最小位置',(s,u)=>u.set({x:25*s.c/s.f})),action('次の最小位置',(s,u)=>{const a=75*s.c/s.f;if(a>80)u.toast('次の最小位置は可動範囲の外です。振動数を上げてください。');else u.set({x:a})})
 ],{
- len:s=>6/s.f,start:.001,loop:true,pace:s=>.55/s.f,precision:5,trace:true,hint:'右の管をドラッグ',
+ len:s=>6/s.f,start:.001,continuous:true,pace:s=>.55/s.f,precision:5,trace:true,hint:'右の管をドラッグ',
  presets:[['同じ長さ',{x:0},0],['弱め合う',{x:17,c:340,f:500},0],['再び強め合う',{x:34,c:340,f:500},0]],
  formula:'経路差 Δℓ = 2x　　I/I最大 = cos²(πΔℓ/λ)　　隣り合う最小位置の間隔 = λ/2',
  note:'2経路の元の長さと音の振幅は同じです。色の点は波面の位相を表し、空気の流れではありません。強度は両経路の合成の最大を1とします。',
@@ -902,7 +927,7 @@ lab('W27','膜のどこを押すと、よく振動する？',[
  c('m','調べる振動モード','1 × 1|2 × 1|1 × 2|2 × 2|3 × 2',1),r('x','駆動位置・横',0,1,.025,.25),r('z','駆動位置・奥行き',0,1,.025,.5),r('f','駆動振動数',12,50,.1,25),
  action('固有振動数に合わせる',(s,u)=>u.set({f:modeOn(s).F}))
 ],{
- len:s=>8/s.f,pace:s=>.54/s.f,loop:true,start:.01,precision:4,trace:true,pitch:.62,yaw:-.48,
+ len:s=>8/s.f,pace:s=>.54/s.f,continuous:true,start:.01,precision:4,trace:true,pitch:.62,yaw:-.48,
  presets:[['節を押す',{m:1,x:.5,z:.5,f:25},.01],['腹を押す',{m:1,x:.25,z:.5,f:25},.01],['四つの腹',{m:3,x:.25,z:.25,f:34.7},.007]],
  formula:'fₘₙ = (v/2)√[(m/a)² + (n/b)²]　　振動形は sin(mπx/a) sin(nπz/b)',
  note:'四辺を固定した1.2 m × 0.9 mの膜で波速25 m/sです。選択した1モードの定常応答を、減衰比0.035の強制振動として表示します。位置は各辺に対する割合で、変位は拡大表示です。ほかのモードは含めません。',

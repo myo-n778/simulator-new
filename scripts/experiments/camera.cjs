@@ -4,6 +4,12 @@ browser(async({page,errors})=>{
  const p=await page(1024,768,{hasTouch:true,isMobile:true}),report=[];
  for(const {id} of Experiments.filter(e=>e.three)){
    await p.goto(labPage(id));
+   if(id==='W28'){
+     // 放出前の波面は半径0で正面と真上が重なる。展開してから4視点を比べる。
+     assert.equal(await p.evaluate(()=>Bench.time),0);
+     await p.locator('#sampleTime').click();
+     assert(await p.evaluate(()=>Bench.time>0&&!Bench.u.playing));
+   }
    const sel=p.locator('#scene'),r=await sel.boundingBox();
    assert(await p.locator('#camera').isVisible(),id+' no camera control');
    const state=async()=>p.evaluate(()=>({

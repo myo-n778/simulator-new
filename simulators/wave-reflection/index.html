@@ -409,7 +409,7 @@
 
         <div class="field">
           <div class="field-head"><label for="time">時刻 t</label><output id="timeOut">0.00 s</output></div>
-          <input id="time" type="range" min="0" max="100" step="0.01" value="0.75">
+          <input id="time" type="range" min="0" max="100" step="0.01" value="0">
         </div>
 
 
@@ -511,7 +511,7 @@
 (function () {
   const L = 12;
   const timeMax = 100;
-  const initialTime = 0.75;
+  const initialTime = 0;
   const canvas = document.querySelector("#stage");
   const scaleMode = document.querySelector("#scaleMode");
   const atMarker = document.querySelector("#atMarker");
@@ -636,7 +636,10 @@
     els.speedOut.textContent = `${p.speed.toFixed(1)}x`;
     els.timeOut.textContent = `${state.t.toFixed(2)} s`;
     els.markerOut.textContent = `${p.marker.toFixed(1)} m`;
+    if (isPulse) els.time.max = String(timeMax);
+    else if (state.t > Number(els.time.max)) els.time.max = String(Math.ceil(state.t / timeMax) * timeMax);
     els.time.value = state.t.toFixed(2);
+    els.step.disabled = isPulse && state.t >= timeMax;
 
     const free = componentValues(p.marker, 1, p);
     const fixed = componentValues(p.marker, -1, p);
@@ -647,7 +650,7 @@
     els.fixedIncident.textContent = fixed.yi.toFixed(2);
     els.fixedReflected.textContent = fixed.yr.toFixed(2);
     els.fixedSum.textContent = fixed.y.toFixed(2);
-    els.play.textContent = state.playing ? "一時停止" : "再生";
+    els.play.textContent = state.playing ? "一時停止" : isPulse && state.t >= timeMax ? "再実験" : "再生";
     els.virtualToggle.style.display = isPulse ? "inline-flex" : "none";
   }
 
@@ -885,17 +888,21 @@
   }
 
   function setTime(value) {
-    state.t = Math.max(0, Math.min(timeMax, value));
+    state.t = Math.max(0, els.mode.value === "pulse" ? Math.min(timeMax, value) : value);
     draw();
   }
 
   function reset() {
     state.playing = false;
+    els.time.max = String(timeMax);
     setTime(initialTime);
   }
 
+  els.mode.addEventListener("input", () => {
+    if (els.mode.value === "pulse" && state.t >= timeMax) reset();
+    else draw();
+  });
   [
-    els.mode,
     els.amplitude,
     els.waveLength,
     els.waveSpeed,
@@ -913,6 +920,7 @@
   });
 
   els.play.addEventListener("click", () => {
+    if (!state.playing && els.mode.value === "pulse" && state.t >= timeMax) setTime(0);
     state.playing = !state.playing;
     draw();
   });
@@ -940,7 +948,7 @@
       if (!state.playing) return;
       const p = params();
       state.t += dt * p.speed;
-      if (state.t >= timeMax) {
+      if (p.mode === "pulse" && state.t >= timeMax) {
         state.t = timeMax;
         state.playing = false;
       }

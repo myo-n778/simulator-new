@@ -72,6 +72,8 @@
       }
     };
   }
+  let span=0;
+  function finished(){return !scene.continuous && time>=endTime()}
   function endTime(){return scene.end ? scene.end(state) : scene.duration;}
   function render(){
     if(!scene)return;
@@ -90,9 +92,14 @@
       if(out.textContent!==values[i][1])out.textContent=values[i][1];
     }
     if(scene.duration){
-      byId("time").max=endTime();byId("time").value=time;byId("clock").textContent=time.toFixed(2)+" s";
-      byId("play").textContent=playing?"一時停止":time>=endTime()?"最初から再生":"再生";
-      byId("step").disabled=time>=endTime();
+      if(!scene.continuous||!span)span=endTime();
+      if(time>span)span=Math.ceil(time/endTime())*endTime();
+      byId("time").max=span;byId("time").value=time;
+      byId("clock").textContent=time.toFixed(2)+" s";
+      byId("time").setAttribute("aria-valuetext",byId("clock").textContent);
+      byId("timeKind").textContent=scene.continuous?"連続":finished()?"終了":"終点で停止";
+      byId("play").textContent=playing?"一時停止":finished()?"最初から再生":"再生";
+      byId("step").disabled=finished();
     }
     byId("zoom").textContent=Math.round(zoom*100)+"%";byId("smaller").disabled=zoom<=.6;byId("larger").disabled=zoom>=2;
     for(const btn of document.querySelectorAll("[data-camera]"))btn.setAttribute("aria-pressed",String(btn.dataset.camera===activeCamera));
@@ -100,8 +107,8 @@
   function stop(){playing=false;cancelAnimationFrame(frame);frame=0;}
   function tick(now){
     if(!playing)return;
-    time=Math.min(endTime(),time+Math.max(0,now-last)/1000);last=now;
-    if(time>=endTime())stop();
+    time+=Math.max(0,now-last)/1000;last=now;
+    if(finished()){time=endTime();stop()}
     render();if(playing)frame=requestAnimationFrame(tick);
   }
   function load(){
@@ -123,18 +130,20 @@
       row.className="field";input.id="input-"+p.key;label.htmlFor=input.id;label.append(document.createTextNode(p.title),out);
       Object.assign(input,{type:"range",min:p.min,max:p.max,step:p.step,value:p.value});
       function update(){state[p.key]=Number(input.value);out.textContent=input.value+(p.unit?" "+p.unit:"");}
-      input.oninput=()=>{update();if(scene.duration){time=Math.min(time,endTime());if(time>=endTime())stop();}render();};update();
+      input.oninput=()=>{update();if(scene.duration&&!scene.continuous){time=Math.min(time,endTime());if(finished())stop();}render();};update();
       row.append(label,input);byId("controls").append(row);
     }
     byId("transport").hidden=!scene.duration;byId("time").max=scene.duration||1;
-    [yaw,pitch]=cameras.oblique;activeCamera="oblique";zoom=1;time=scene.initialTime||0;render();
+    [yaw,pitch]=cameras.oblique;activeCamera="oblique";zoom=1;time=0;span=0;byId("sampleTime").hidden=!scene.initialTime;render();
   }
   byId("play").onclick=()=>{
     if(playing){stop();render();return;}
-    if(time>=endTime())time=0;
+    if(finished())time=0;
     playing=true;last=performance.now();frame=requestAnimationFrame(tick);render();
   };
-  byId("step").onclick=()=>{stop();time=Math.min(endTime(),time+.1);render();};
+  byId("step").onclick=()=>{stop();time=scene.continuous?time+.1:Math.min(endTime(),time+.1);render();};
+  byId("rewind").onclick=()=>{stop();time=0;span=0;render()};
+  byId("sampleTime").onclick=()=>{stop();time=Math.min(scene.initialTime||0,endTime());span=0;render()};
   byId("time").oninput=e=>{stop();time=Number(e.target.value);render();};
   byId("reset").onclick=()=>load();
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing){stop();render();}});
