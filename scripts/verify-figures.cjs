@@ -147,20 +147,19 @@ async function main() {
     assert.equal(await el('[data-lab-id="W04"]').count(),1);
     assert.equal(await el("#search").inputValue(), "開口端補正");
     const fallback = await browser.newPage();
+    fallback.on("pageerror", (err) => errors.push(err.message));
     await fallback.route(/\/assets\/cg\/momentum\.webp$/, (route) => route.abort());
     await fallback.goto(new URL("./#figure=cg", base).href);
-    const f = fallback.locator('[data-simulator-id="momentum"] canvas.preview');
-    await f.waitFor();
-    assert(
-      await f.evaluate(
-        (c) =>
-          c.width > 0 &&
-          c
-            .getContext("2d")
-            .getImageData(0, 0, c.width, c.height)
-            .data.some((x) => x),
-      ),
-    );
+    // In CG mode the browser creates a canvas before fetching the fallback renderer.
+    // Wait for its paint, not the empty 300 x 150 element created by the browser.
+    const selector = '[data-simulator-id="momentum"] canvas.preview';
+    await fallback.locator(selector).waitFor();
+    await fallback.waitForFunction((sel) => {
+      const canvas = document.querySelector(sel);
+      if (!canvas || canvas.width !== 600 || canvas.height !== 300) return false;
+      const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      return new Set(new Uint32Array(pixels.data.buffer)).size > 6;
+    }, selector, { timeout: 15000 });
     await fallback.close();
     assert.deepEqual(errors, []);
     Object.assign(out, {

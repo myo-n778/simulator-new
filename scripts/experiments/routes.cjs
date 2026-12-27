@@ -24,8 +24,17 @@ browser(async({page,errors})=>{
      const {id,version,number,url}=selected[n++],row={id,version};rows.push(row);
      try{
        assert(url.startsWith(base),url);
+       const sameDocument=p.url().split('#')[0]===url.split('#')[0];
+       const topic=version==='3d' && new URL(url).hash.slice(1);
        const response=await p.goto(url,{waitUntil:'load',timeout:30000});
-       if(!local)assert(response?.ok(),url);
+       // An in-page 3D topic change has no document response. Check the selected scene too.
+       if(response)assert(local || response.ok(),url);
+       else assert(sameDocument && topic && p.url()===url,url);
+       if(topic){
+         assert.equal(topic,id);
+         await p.waitForFunction(id=>document.getElementById('topic')?.value===id,id);
+       }
+       row.navigation=response?'document':'fragment';
        await p.evaluate(()=>new Promise(fn=>requestAnimationFrame(()=>requestAnimationFrame(fn))));
        const status=await p.evaluate(()=>{
          const home=document.querySelector('.sim-shell-back,[data-catalog-back],#back');
