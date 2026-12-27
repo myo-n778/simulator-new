@@ -18,7 +18,7 @@ Checked twelfth.
 ### Notes
 
 - Like the horizontal spring simulator, dry friction is implemented with a smoothed `tanh` sign approximation.
-- The page currently loads MathJax from a CDN. App/offline packaging should later localize or remove that dependency.
+- Period equations use native MathML. They render offline without a JavaScript typesetter.
 
 ### Not Changed
 

@@ -3,6 +3,16 @@
   const pathMatch = location.pathname.match(/\/simulators\/([a-z0-9-]+)\//);
   if (pathMatch) {
     document.documentElement.dataset.sim = pathMatch[1];
+    // A slow catalog request must not leave the browser looking at /favicon.ico.
+    if (!document.querySelector('link[rel~="icon"]')) {
+      const icon = document.createElement("link");
+      icon.rel = "icon";
+      icon.href = new URL("favicon-32.png",scriptURL).href;
+      document.head.append(icon);
+    }
+    // Start the menu data while the lesson code is loading, including under a subpath.
+    if (/^https?:$/.test(location.protocol))
+      window.physicsCatalogRequest = fetch(new URL("../data/simulators.json",scriptURL)).catch(() => null);
     for (const path of ["../3d/topics.js","catalog-data.js"]) {
       const script = document.createElement("script");
       script.async = false;

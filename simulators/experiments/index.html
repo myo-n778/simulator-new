@@ -7,19 +7,39 @@
 <title>実験室｜物理シミュレーター</title>
 <link rel="icon" type="image/png" href="../../assets/favicon-32.png">
 <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
+<script>
+// Fetch in parallel, run in dependency order. Only a fixed filename may come from the ID.
+(() => {
+  const fields = {M:'mechanics', T:'thermal', W:'waves', E:'electric', A:'atoms'};
+  const raw = new URLSearchParams(location.search).get('id') || 'M01';
+  const field = fields[raw.normalize('NFKC').trim()[0]?.toUpperCase()];
+  const files = ['../../3d/topics', '../../assets/catalog-data', 'catalog', 'physics', 'draw'];
+  if (field) files.push(field);
+  files.push('exercise', 'bench');
+  const fail = () => {
+    if (document.documentElement.dataset.labFailed) return;
+    document.documentElement.dataset.labFailed = 'true';
+    const notice = () => {
+      const heading = document.getElementById('question');
+      heading.textContent = '実験を読み込めませんでした。';
+      const retry = document.createElement('button');
+      retry.textContent = '再読み込み';
+      retry.onclick = () => location.reload();
+      heading.append(retry);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notice, {once:true});
+    else notice();
+  };
+  for (const file of files) {
+    const script = document.createElement('script');
+    script.async = false;
+    script.src = file + '.js';
+    script.onerror = fail;
+    document.head.append(script);
+  }
+})();
+</script>
 <link rel="stylesheet" href="lab.css">
-<script defer src="../../3d/topics.js"></script>
-<script defer src="../../assets/catalog-data.js"></script>
-<script defer src="catalog.js"></script>
-<script defer src="physics.js"></script>
-<script defer src="draw.js"></script>
-<script defer src="mechanics.js"></script>
-<script defer src="thermal.js"></script>
-<script defer src="waves.js"></script>
-<script defer src="electric.js"></script>
-<script defer src="atoms.js"></script>
-<script defer src="exercise.js"></script>
-<script defer src="bench.js"></script>
 </head>
 <body>
 <header>

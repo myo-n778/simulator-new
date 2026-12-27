@@ -8,10 +8,27 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="./assets/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+  <script>
+    // Request catalog data alongside the scripts. The offline package uses its local copy.
+    if (location.protocol !== "file:")
+      window.physicsCatalogRequest = fetch("./data/simulators.json").catch(() => null);
+    // Do not hold up the list for the drawing library, or fetch it for a CG-only visit.
+    (() => {
+      let style = new URLSearchParams(location.hash.slice(1)).get("figure");
+      if (!["cg", "line"].includes(style)) {
+        try { style = localStorage.getItem("physics.figure"); } catch {}
+      }
+      if (style === "cg") return;
+      const link = document.createElement("link");
+      link.rel = "preload";
+      link.as = "script";
+      link.href = "./assets/previews.js";
+      document.head.append(link);
+    })();
+  </script>
   <link rel="stylesheet" href="./assets/common.css">
   <script defer src="./3d/topics.js"></script>
   <script defer src="./assets/catalog-data.js"></script>
-  <script defer src="./assets/previews.js"></script>
   <script defer src="./assets/index.js"></script>
 </head>
 <body>

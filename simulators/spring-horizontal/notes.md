@@ -19,7 +19,7 @@ Checked fourth, after pendulum.
 
 - Integration already used elapsed time with fixed RK4 substeps.
 - Coulomb friction is implemented as a smoothed sign function using `tanh`, which avoids numerical chatter near zero but is an approximation of ideal dry friction.
-- The page currently loads MathJax from a CDN. This is acceptable for a browser prototype, but app/offline packaging should later localize or remove that dependency.
+- Period equations use native MathML. They render offline without a JavaScript typesetter.
 
 ### Not Changed
 

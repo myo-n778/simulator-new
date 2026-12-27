@@ -198,9 +198,7 @@
     "originalSource": "ばね振り子水平ver1.01.html",
     "alternateSources": [],
     "status": "点検済み",
-    "dependencies": [
-      "MathJax CDN"
-    ],
+    "dependencies": [],
     "physicsModel": "水平ばね振り子、RK4、減衰、動摩擦",
     "purpose": "単振動、変位、速度、摩擦の影響を扱う。",
     "lastReviewed": "2026-06-10",

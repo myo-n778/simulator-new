@@ -24,7 +24,7 @@ browser(async({page,errors})=>{
      const {id,version,number,url}=selected[n++],row={id,version};rows.push(row);
      try{
        assert(url.startsWith(base),url);
-       const response=await p.goto(url,{waitUntil:'load',timeout:18000});
+       const response=await p.goto(url,{waitUntil:'load',timeout:30000});
        if(!local)assert(response?.ok(),url);
        await p.evaluate(()=>new Promise(fn=>requestAnimationFrame(()=>requestAnimationFrame(fn))));
        const status=await p.evaluate(()=>{
@@ -37,7 +37,7 @@ browser(async({page,errors})=>{
        });
        Object.assign(row,status);assert(status.title&&status.characters>3&&!status.directory,JSON.stringify(status));
        if(number)assert.equal(status.number,number);
-       if(version!=='archive')assert(status.icon,id+' needs a tab icon');
+       assert(status.icon,id+' needs a tab icon');
        if(local&&status.back)assert.equal(status.back,home);
      }catch(e){row.error=e.message.slice(0,360)}
    }

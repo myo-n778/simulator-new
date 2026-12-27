@@ -163,6 +163,9 @@
     if (url.origin !== base.origin || url.protocol !== base.protocol || url.host !== base.host ||
         !url.pathname.startsWith(base.pathname))
       throw new Error("教材の経路が不正です");
+    // Cloudflare serves the directory form. Avoid a redirect on every experiment.
+    if (base.hostname.endsWith(".pages.dev") && url.pathname.endsWith("/index.html"))
+      url.pathname = url.pathname.slice(0, -"index.html".length);
     if (local && url.pathname.endsWith("/")) url.pathname += "index.html";
     return url.href;
   }
@@ -176,17 +179,21 @@
       });
       return window.OfflineSimulators;
     }
-    const response = await fetch(new URL("data/simulators.json", base), { cache: "no-cache" });
-    if (!response.ok) throw new Error("教材情報を取得できませんでした");
+    // A fetch preload can be requested twice in WebKit. Consume the original response once.
+    const pending = window.physicsCatalogRequest;
+    delete window.physicsCatalogRequest;
+    const response = await (pending || fetch(new URL("data/simulators.json", base)));
+    if (!response?.ok) throw new Error("教材情報を取得できませんでした");
     return response.json();
   }
   function load() {
-    if (!reading) reading = entries().then(rows=>rows.map(prepare)).catch(err=>{reading=null;throw err});
+    if (!reading) reading = entries().then(rows => {
+      const in3D = new Map((window.physics3DTopics || []).map(([id, , , path]) => [id, path]));
+      return rows.map(item => prepare(item, in3D));
+    }).catch(err=>{reading=null;throw err});
     return reading.then(items=>items.slice());
   }
-  function prepare(item) {
-    const in3D = new Map((window.physics3DTopics || []).map(([id, , , path]) => [id, path]));
-
+  function prepare(item, in3D) {
       const routes = {};
       if (!item.standalone3D) routes.original = item.route;
       if (item.reRoute) routes.re = item.reRoute;

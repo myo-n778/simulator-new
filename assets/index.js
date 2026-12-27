@@ -72,26 +72,47 @@
   }
   let restoreScroll = readAddress();
   let items = [];
+  const byId = new Map(), cards = new Map(), painted = new WeakSet();
   let favorites = [];
+  let drawings;
+  function loadDrawings() {
+    if (!drawings) drawings = new Promise((resolve) => {
+      const script = document.createElement("script");
+      script.src = "./assets/previews.js";
+      script.onload = () => resolve(window.drawPhysicsPreview);
+      script.onerror = () => { drawings = null; resolve(null); };
+      document.head.append(script);
+    });
+    return drawings;
+  }
+  async function paint(canvas) {
+    const draw = await loadDrawings();
+    if (!canvas.isConnected || painted.has(canvas)) return;
+    if (draw) {
+      draw(canvas, canvas.dataset.preview);
+      painted.add(canvas);
+    }
+  }
+  if (figure === "line") loadDrawings();
   const previews = new IntersectionObserver(
     (entries) => {
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue;
         previews.unobserve(target);
-        if (!target.isConnected) continue;
+        if (!target.isConnected || painted.has(target)) continue;
         if (target.tagName === "IMG") {
           const id = target.dataset.preview;
+          target.onload = () => painted.add(target);
           target.onerror = () => {
-            if (!target.isConnected) return;
             const canvas = el("canvas", "preview");
             canvas.dataset.preview = id;
             canvas.setAttribute("aria-hidden", "true");
             target.replaceWith(canvas);
-            window.drawPhysicsPreview(canvas, id);
+            paint(canvas);
           };
           target.src = (id.startsWith("exp-") ? "./simulators/experiments/cg/" : "./assets/cg/") + encodeURIComponent(id) + ".webp";
         } else {
-          window.drawPhysicsPreview(target, target.dataset.preview);
+          paint(target);
         }
       }
     },
@@ -158,10 +179,19 @@
     "coil-ring-induction": "コイルの電流やリングの位置を変え、誘導電流と磁場の向きを追います。",
   };
   function card(item) {
-    const node = el("article", "sim-card");
-    node.dataset.simulatorId = item.id;
     const recentMode = tab === "recent" && version.value === "re" && catalog.get("physics.last." + item.id);
     const primary = catalog.primary(item, recentMode || version.value);
+    // Keep a single card per lesson. A new search does not redraw the same previews.
+    const key = figure + ":" + version.value + ":" + primary;
+    const cached = cards.get(item.id);
+    if (cached?.key === key) {
+      heartState(cached.save, item);
+      const art = cached.node.querySelector(".preview");
+      if (!painted.has(art)) previews.observe(art);
+      return cached.node;
+    }
+    const node = el("article", "sim-card");
+    node.dataset.simulatorId = item.id;
     const link = el("a", "lesson is-primary");
     link.href = item.routes[primary];
     const display = item.labId ? item.labId + " " + item.title + (item.standalone3D ? "（3D）" : "") : item.title + "（" + catalog.versions[primary] + "）";
@@ -229,11 +259,12 @@
       node.append(follow)
     }
     if(item.parent){
-      const parent=items.find(it=>it.id===item.parent);
+      const parent=byId.get(item.parent);
       const a=el("a","parent-link","元の教材　"+item.parentTitle);
       a.href=parent.routes[catalog.primary(parent,version.value)];
       node.append(a)
     }
+    cards.set(item.id, {key,node,save});
     return node;
   }
   function press(selector, key, value) {
@@ -262,7 +293,6 @@
     }
     else if (tab !== "all") {
       const order = tab === "recent" ? recent : favorites;
-      const byId = new Map(items.map((item) => [item.id, item]));
       selection = order.map((id) => byId.get(id)).filter(Boolean);
     }
     if (subject !== "すべて") selection = selection.filter((item) => item.subject === subject);
@@ -537,6 +567,7 @@
     .load()
     .then((data) => {
       const order = [...subjects.keys()];
+      for(const item of data) byId.set(item.id,item);
       for(const item of data) if(item.parent){
         if(!expand.has(item.parent))expand.set(item.parent,[]);
         expand.get(item.parent).push(item);

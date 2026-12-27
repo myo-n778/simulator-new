@@ -105,6 +105,7 @@ npm install --prefix "$qa_dir" --no-audit --no-fund playwright
 export NODE_PATH="$qa_dir/node_modules"
 export SIM_RESULTS="$qa_dir/results"
 node scripts/verify-catalog.cjs http://127.0.0.1:8765/ local
+SITE_URL=http://127.0.0.1:8765/ PREFIX=local- node scripts/verify-startup.cjs
 node scripts/check-electrostatics.cjs
 node scripts/check-gauss-3d.cjs
 node scripts/verify-gauss-3d.cjs http://127.0.0.1:8765/ local
@@ -155,6 +156,12 @@ SITE_URL="file://$pack/" PREFIX=file- node scripts/experiments/routes.cjs
 
 ## 公開
 
-GitHub の `main` への push から両サイトが更新されます。Cloudflare Pages は GitHub 連携を使い、`index.html`、`404.html`、`assets/`、`3d/`、`data/`、`simulators/` 内で追跡中の配布形式だけを `public/` へコピーします。GitHub Pages は既存の配信設定を使います。
+GitHub の `main` への push から両サイトが更新されます。Cloudflare Pages（`kawalabo-physics`）は GitHub 連携を使い、追跡中の配布ファイルだけを `public/` へコピーします。直下の `favicon.ico` はアイコンを自動で探すブラウザー用です。ビルドの最後でこのファイルが空でないことを確認します。設定を復元するときは次のコマンドを使います。
+
+```sh
+mkdir -p public && git ls-files -z -- index.html 404.html favicon.ico assets 3d data simulators | grep -zE '\.(html|css|js|json|png|webp|jpg|svg|woff2|mp3|ogg|wav|ico)$' | xargs -0 cp --parents -t public && test -s public/favicon.ico
+```
+
+GitHub Pages は既存のプロジェクト配信設定を使います。旧版からもサイト内のアイコンを参照し、別のサイトになるホスト直下へのアクセスを防ぎます。公開後は `SITE_URL` を各サイトの一覧URL（末尾に `/` を付ける）にして `node scripts/verify-startup.cjs` を実行します。ページごとに新しいブラウザー環境で開き、アイコン、分野別の読み込み、ばねの数式、以前のURLを確認します。通信時間と転送量は参考値として結果に残します。
 
 教材の元写真、個人情報、検査ログ、秘密情報はリポジトリに入れません。配信先のURLは相対パスで指定し、公開後は両サイトで直接開いたときと一覧から開いたときの両方を確かめます。

@@ -304,8 +304,21 @@ async function check(v, context) {
     const beforeMetric = s.lab || three || coil ? await metric() : "";
     const acquire = () => snapshot(p, v.id);
     if (["double-spring", "spring-horizontal"].includes(v.id)) {
-      await p.locator("mjx-container svg").first().waitFor({ state: "attached" });
-      s.formulas = "MathJax";
+      const period = p.locator(".period-equations math").last();
+      await period.waitFor({ state: "visible" });
+      const fraction = await period.locator("msqrt mfrac").evaluate(frac => {
+        const [n,d] = frac.children;
+        return {
+          numerator: n.textContent, denominator: d.textContent,
+          stacked: n.getBoundingClientRect().bottom <= d.getBoundingClientRect().top + 1,
+        };
+      });
+      assert.deepEqual(fraction, {
+        numerator: "m", denominator: v.id === "double-spring" ? "kL+kR" : "k", stacked: true,
+      });
+      assert((await period.textContent()).includes("2π"));
+      assert.equal(await p.locator("script[src*='mathjax']").count(), 0);
+      s.formulas = "MathML";
     }
     if (v.id === "function-graph") {
       await p.locator(".katex .katex-html").first().waitFor();

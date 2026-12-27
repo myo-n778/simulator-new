@@ -2,17 +2,12 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>水平2重ばね振り子シミュレーター（左右ばね＋クーロン摩擦）</title>
-  <!-- MathJax for rendering equations -->
-  <script>
-    window.MathJax = {
-      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
-      svg: { fontCache: 'global' }
-    };
-  </script>
-  <script async id="MathJax-script" src="../../assets/vendor/mathjax-3.2.2-tex-svg.js"></script>
   <style>
+    .period-equations { display:flex; flex-wrap:wrap; gap:1em 1.5em; align-items:center; justify-content:center; padding:0.65em 0; font-size:1.15rem; }
+    math { color:inherit; }
     :root { --bg:#0b1220; --panel:#0f172a; --ink:#e5e7eb; --sub:#94a3b8; --accent:#38bdf8; --grid:#1f2937; --frame:#334155; }
     html, body { height: 100%; }
     body { margin: 0; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, -apple-system, system-ui, Segoe UI, Roboto, Helvetica, Arial; }
@@ -108,15 +103,15 @@
             <div class="gBox"><canvas id="ga"></canvas></div>
           </div>
         </div>
-        <div class="subtitle">左右の自然長は「x=0で釣り合い」として取り、線形化で $F=-(k_L+k_R)x$。粘性は無し、乾性（クーロン）摩擦のみ。</div>
+        <div class="subtitle">左右の自然長は「x=0で釣り合い」として取り、線形化で <math><mi>F</mi><mo>=</mo><mo>−</mo><mo>(</mo><mrow><msub><mi>k</mi><mi>L</mi></msub><mo>+</mo><msub><mi>k</mi><mi>R</mi></msub></mrow><mo>)</mo><mi>x</mi></math>。粘性は無し、乾性（クーロン）摩擦のみ。</div>
       </div>
 
-      <!-- MathJax：周期カード（縦に短め） -->
-      <div class="card" style="margin-top:12px; max-height:120px; overflow-y:auto">
+      <div class="card" style="margin-top:12px">
         <div class="title">理論値（微小振幅）</div>
-        <div style="line-height:1.7;">
-          $$k_{\mathrm{eff}} = k_L + k_R,\quad \omega_0 = \sqrt{\dfrac{k_L+k_R}{m}},\quad
-            T_0 = \dfrac{2\pi}{\omega_0} = 2\pi\sqrt{\dfrac{m}{k_L+k_R}}$$
+        <div class="period-equations">
+          <math displaystyle="true"><msub><mi>k</mi><mtext>eff</mtext></msub><mo>=</mo><mrow><msub><mi>k</mi><mi>L</mi></msub><mo>+</mo><msub><mi>k</mi><mi>R</mi></msub></mrow></math>
+          <math displaystyle="true"><msub><mi>ω</mi><mn>0</mn></msub><mo>=</mo><msqrt><mfrac><mrow><msub><mi>k</mi><mi>L</mi></msub><mo>+</mo><msub><mi>k</mi><mi>R</mi></msub></mrow><mi>m</mi></mfrac></msqrt></math>
+          <math displaystyle="true"><msub><mi>T</mi><mn>0</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>π</mi></mrow><msub><mi>ω</mi><mn>0</mn></msub></mfrac><mo>=</mo><mn>2</mn><mi>π</mi><msqrt><mfrac><mi>m</mi><mrow><msub><mi>k</mi><mi>L</mi></msub><mo>+</mo><msub><mi>k</mi><mi>R</mi></msub></mrow></mfrac></msqrt></math>
         </div>
       </div>
     </div>

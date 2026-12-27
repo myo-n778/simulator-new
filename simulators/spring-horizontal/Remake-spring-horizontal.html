@@ -7,15 +7,9 @@
   <link rel="stylesheet" href="../../assets/common-sim.css">
   <script src="../../assets/sim-shell.js"></script>
   <script src="../../assets/sim-clock.js"></script>
-  <!-- MathJax for rendering equations -->
-  <script>
-    window.MathJax = {
-      tex: { inlineMath: [['$', '$'], ['\(', '\)']] },
-      svg: { fontCache: 'global' }
-    };
-  </script>
-  <script async id="MathJax-script" src="../../assets/vendor/mathjax-3.2.2-tex-svg.js"></script>
   <style>
+    .period-equations { display:flex; flex-wrap:wrap; gap:1em 1.5em; align-items:center; justify-content:center; padding:0.65em 0; font-size:1.15rem; }
+    math { color:inherit; }
     :root { --bg:#0b1220; --panel:#0f172a; --ink:#e5e7eb; --sub:#94a3b8; --accent:#38bdf8; --grid:#1f2937; --frame:#334155; }
     html, body { height: 100%; }
     body { margin: 0; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, -apple-system, system-ui, Segoe UI, Roboto, Helvetica, Arial; }
@@ -108,11 +102,10 @@
         <div class="subtitle">粘性は削除し、乾性（クーロン）摩擦のみ。グラフは下段に横並び（狭い画面では折り返し）。</div>
       </div>
 
-      <!-- ▼MathJax版：周期の導出カード -->
-      <div class="card" style="margin-top:12px; max-height:120px; overflow-y:auto">
+      <div class="card" style="margin-top:12px">
         <div class="title">周期　　　　</div>
-        <div style="line-height:1.8;">
-          $$T_0 = \frac{2\pi}{\omega_0} = 2\pi\sqrt{\frac{m}{k}}$$<br>
+        <div class="period-equations">
+          <math displaystyle="true"><msub><mi>T</mi><mn>0</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>π</mi></mrow><msub><mi>ω</mi><mn>0</mn></msub></mfrac><mo>=</mo><mn>2</mn><mi>π</mi><msqrt><mfrac><mi>m</mi><mi>k</mi></mfrac></msqrt></math>
         </div>
       </div>
     </div>

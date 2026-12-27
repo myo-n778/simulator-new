@@ -7,11 +7,9 @@
   <link rel="stylesheet" href="../../assets/common-sim.css">
   <script src="../../assets/sim-shell.js"></script>
   <script src="../../assets/sim-clock.js"></script>
-  <script>
-    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fontCache: 'global' } };
-  </script>
-  <script async id="MathJax-script" src="../../assets/vendor/mathjax-3.2.2-tex-svg.js"></script>
   <style>
+    .period-equations { display:flex; flex-wrap:wrap; gap:1em 1.5em; align-items:center; justify-content:center; padding:0.65em 0; font-size:1.15rem; }
+    math { color:inherit; }
     :root{ --bg:#0b1220; --panel:#0f172a; --ink:#e5e7eb; --sub:#94a3b8; --accent:#38bdf8; --frame:#334155; }
     html,body{height:100%}
     body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
@@ -57,9 +55,9 @@
       <div class="card">
         <div class="title">水平2重ばね振り子（左右ばね・中央質点）</div>
         <div class="statsInline">
-          <div class="statInline"><div class="k">有効ばね定数 $k_\mathrm{eff}=k_L+k_R$</div><div class="v" id="keffDisp">—</div></div>
-          <div class="statInline"><div class="k">固有角振動数 $\\omega_0$</div><div class="v" id="w0Disp">—</div></div>
-          <div class="statInline"><div class="k">小振幅の周期 $T_0$</div><div class="v" id="T0Disp">—</div></div>
+          <div class="statInline"><div class="k">有効ばね定数 <math><msub><mi>k</mi><mtext>eff</mtext></msub><mo>=</mo><mrow><msub><mi>k</mi><mi>L</mi></msub><mo>+</mo><msub><mi>k</mi><mi>R</mi></msub></mrow></math></div><div class="v" id="keffDisp">—</div></div>
+          <div class="statInline"><div class="k">固有角振動数 <math><msub><mi>ω</mi><mn>0</mn></msub></math></div><div class="v" id="w0Disp">—</div></div>
+          <div class="statInline"><div class="k">小振幅の周期 <math><msub><mi>T</mi><mn>0</mn></msub></math></div><div class="v" id="T0Disp">—</div></div>
         </div>
         <div class="sceneBox">
           <canvas id="scene" height="260"></canvas>
@@ -79,11 +77,15 @@
           <div class="gItem"><div class="gTitle">速度 v(t) [m/s] <span id="vRange" style="float:right;color:#cbd5e1;font-size:10px"></span></div><div class="gBox"><canvas id="gv"></canvas></div></div>
           <div class="gItem"><div class="gTitle">加速度 a(t) [m/s²] <span id="aRange" style="float:right;color:#cbd5e1;font-size:10px"></span></div><div class="gBox"><canvas id="ga"></canvas></div></div>
         </div>
-        <div class="subtitle">x=0 はカードの**真ん中**。左右の自然長は画面内で調整（x=0で釣り合い）。線形化で $F=-(k_L+k_R)x$。粘性なし、乾性（クーロン）摩擦のみ。</div>
+        <div class="subtitle">x=0 はカードの真ん中。左右の自然長は画面内で調整（x=0で釣り合い）。線形化で <math><mi>F</mi><mo>=</mo><mo>−</mo><mo>(</mo><mrow><msub><mi>k</mi><mi>L</mi></msub><mo>+</mo><msub><mi>k</mi><mi>R</mi></msub></mrow><mo>)</mo><mi>x</mi></math>。粘性なし、乾性（クーロン）摩擦のみ。</div>
       </div>
-      <div class="card" style="margin-top:12px;max-height:120px;overflow-y:auto">
+      <div class="card" style="margin-top:12px">
         <div class="title">理論（微小振幅）</div>
-        <div style="line-height:1.7">$$k_{\mathrm{eff}}=k_L+k_R,\quad \omega_0=\sqrt{\dfrac{k_L+k_R}{m}},\quad T_0=2\pi\sqrt{\dfrac{m}{k_L+k_R}}$$</div>
+        <div class="period-equations">
+          <math displaystyle="true"><msub><mi>k</mi><mtext>eff</mtext></msub><mo>=</mo><mrow><msub><mi>k</mi><mi>L</mi></msub><mo>+</mo><msub><mi>k</mi><mi>R</mi></msub></mrow></math>
+          <math displaystyle="true"><msub><mi>ω</mi><mn>0</mn></msub><mo>=</mo><msqrt><mfrac><mrow><msub><mi>k</mi><mi>L</mi></msub><mo>+</mo><msub><mi>k</mi><mi>R</mi></msub></mrow><mi>m</mi></mfrac></msqrt></math>
+          <math displaystyle="true"><msub><mi>T</mi><mn>0</mn></msub><mo>=</mo><mn>2</mn><mi>π</mi><msqrt><mfrac><mi>m</mi><mrow><msub><mi>k</mi><mi>L</mi></msub><mo>+</mo><msub><mi>k</mi><mi>R</mi></msub></mrow></mfrac></msqrt></math>
+        </div>
       </div>
     </div>
 

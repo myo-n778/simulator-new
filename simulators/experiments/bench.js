@@ -1,5 +1,10 @@
-(() => {
+(function startBench() {
   'use strict';
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',startBench,{once:true});
+    return
+  }
+  if(document.documentElement.dataset.labFailed)return;
   const $=id=>document.getElementById(id);
   function el(name,txt,cls){
     const n=document.createElement(name);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n
@@ -13,7 +18,7 @@
     $('question').textContent='指定の実験が見つかりません。一覧から教材を選んでください。';
     $('scene').hidden=true;$('controls').hidden=true;$('choose').onclick=()=>location.assign('../../index.html');return
   }
-  const route=x=>'index.html?id='+x.id, code=x=>'exp-'+x.id.toLowerCase();
+  const route=x=>catalog.localURL('simulators/experiments/index.html?id='+x.id), code=x=>'exp-'+x.id.toLowerCase();
   const dataId=code(meta),motion=!!def.len, angle=()=>({yaw:def.yaw??-.57,pitch:def.pitch??.4});
   const canvas=$('scene'),ctx=canvas.getContext('2d'),cam=angle();
   const d=new Draw(ctx,{camera:cam}),defaults=setup(def),s={...defaults}, controls=def.controls.filter(x=>x.key);
@@ -485,6 +490,7 @@
     $('category').textContent=meta.group+'　／　'+meta.unit;$('question').textContent=def.question;
     $('see').textContent=meta.see;$('formula').textContent=def.formula;$('note').textContent=def.note;
     canvas.setAttribute('aria-label',meta.title+'。'+meta.op);
+    $('back').href=catalog.localURL('./');
     const prev=catalog.get('physics.return',true);
     if(prev!=null)$('back').href+='#back=1&'+prev.replace(/^#/,'');
     if(meta.parentPath){$('origin').hidden=false;$('origin').href=new URL(meta.parentPath,catalog.base).href;$('origin').title=meta.parentTitle}

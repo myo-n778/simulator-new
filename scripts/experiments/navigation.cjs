@@ -4,6 +4,7 @@ const rows=require('../../data/simulators.json'),{Experiments}=require('./models
 const all=rows.filter(v=>v.labId),local=base.startsWith('file:');
 browser(async({page,errors})=>{
  const p=await page(1360,850),report={all:rows.length,lab:all.length,keywords:{},widths:[]};
+ const loaded=id=>p.waitForFunction(id=>window.Bench?.id===id,id,{timeout:20000});
  const home=new URL('index.html',base).href;
  const $=s=>p.locator(s),click=s=>$(s).click(),contents=()=>$('.sim-card').count();
  const c=id=>'[data-lab-id="'+id+'"]';
@@ -26,7 +27,8 @@ browser(async({page,errors})=>{
      if(l[0]!==v)result.duplicates.push(v.title);
      const el=document.querySelector('[data-lab-id="'+id+'"]');
      const href=el.querySelector('.lesson').href;
-     if(!href.endsWith('/simulators/experiments/index.html?id='+id))result.missing.push(id+' href');
+     const start=location.hostname.endsWith('.pages.dev')?'':'index.html';
+     if(!href.endsWith('/simulators/experiments/'+start+'?id='+id))result.missing.push(id+' href');
      result.links++;
      if(v.parent){
        const f=document.querySelector('[data-simulator-id="'+v.parent+'"] .follow a[href="'+href+'"]');
@@ -82,7 +84,7 @@ browser(async({page,errors})=>{
  await p.setViewportSize({width:1360,height:850});
  await click('[data-subject=電磁気]');await $('#unit').selectOption('直流回路');await click('[data-figure=cg]');
  await $(c('E18')+' .preview[src]').waitFor();await p.evaluate(()=>Promise.all([...document.querySelectorAll('img[src]')].map(x=>x.decode())));await snap('electric-index');
- await click(c('E18')+' .save');await click(c('E18')+' .lesson');await $('#scene').waitFor();
+ await click(c('E18')+' .save');await click(c('E18')+' .lesson');await loaded('E18');await $('#scene').waitFor();
  assert.equal(p.url(),labPage('E18'));
  if(!local)assert.equal(await $('#fav').getAttribute('aria-pressed'),'true');
  assert.equal(await $('#origin').count(),1);
@@ -91,7 +93,7 @@ browser(async({page,errors})=>{
  await click('#copyCode');assert.equal(await p.evaluate(()=>window.verifiedCopy),'E18');
  if(!local){await click('#copyURL');assert.equal(await p.evaluate(()=>window.verifiedCopy),labPage('E18'))}
  await $('#find').fill('e-02');assert.equal(await $('#matches a').count(),1);await $('#find').press('Enter');
- await p.waitForURL(labPage('E02'));await $('#question').waitFor();
+ await p.waitForURL(labPage('E02'));await loaded('E02');await $('#question').waitFor();
  await click('#back');await $('.sim-card').first().waitFor();
  if(!local){
    assert.equal(await $('#unit').inputValue(),'直流回路');assert.equal(await $('[data-tab=labs]').getAttribute('aria-pressed'),'true');
@@ -100,21 +102,21 @@ browser(async({page,errors})=>{
  }
  await click('[data-tab=all]');await click('[data-figure=line]');await click('#open-toc');await click('[data-section=波動]');
  await $('#toc-unit').selectOption('音の共鳴');await $('#toc-search').fill('音叉');
- await $('#toc-items a[href*="id=W04"]').click();await p.waitForURL(labPage('W04'));await click('#back');await $('.sim-card').first().waitFor();
+ await $('#toc-items a[href*="id=W04"]').click();await p.waitForURL(labPage('W04'));await loaded('W04');await click('#back');await $('.sim-card').first().waitFor();
  if(!local){
    await $('#toc[open]').waitFor();assert.equal(await $('#toc-unit').inputValue(),'音の共鳴');assert.equal(await $('#toc-search').inputValue(),'音叉');
    await click('#toc-close')
  }
  await p.goto(new URL('3d/index.html#doppler-effect',base).href);
- await $('#topic').waitFor();assert.equal(await $('#topic option').count(),25);
- await $('#topic').selectOption('exp-e09');await p.waitForURL(labPage('E09'));await $('#camera').waitFor();
+ await $('#topic option[value=exp-e09]').waitFor({state:'attached'});await $('#topic').waitFor();assert.equal(await $('#topic option').count(),25);
+ await $('#topic').selectOption('exp-e09');await p.waitForURL(labPage('E09'));await loaded('E09');await $('#camera').waitFor();
  await click('#origin');await p.locator('h1').first().waitFor();
- {await click('.lesson-menu .jump');await click('.version.extra[href*="id=E09"]');await p.waitForURL(labPage('E09'));
-   await click('#next a[href*="id=E10"]');await p.waitForURL(labPage('E10'))}
+ {await click('.lesson-menu .jump');await click('.version.extra[href*="id=E09"]');await p.waitForURL(labPage('E09'));await loaded('E09');
+   await click('#next a[href*="id=E10"]');await p.waitForURL(labPage('E10'));await loaded('E10')}
  await p.goto(home);await $('.sim-card').first().waitFor();await click('[data-tab=labs]');await click('[data-subject=電磁気]');
  await $('#search').fill('Ｗ－４');
  assert.equal(await contents(),0);assert.equal(await $('.direct-lab').count(),1);
- await $('#search').press('Enter');await p.waitForURL(labPage('W04'));await $('#scene').waitFor();
+ await $('#search').press('Enter');await p.waitForURL(labPage('W04'));await loaded('W04');await $('#scene').waitFor();
  report.outsideFilter=true;report.local=local;report.errors=errors;json('navigation',report);
  console.log('Catalog',report.all,'+ laboratory subset',report.lab,'code formats',rel.forms,'parents',rel.parents,'units',Object.keys(counts.units).length,'widths',report.widths.length,'errors',errors.length);
 }).catch(e=>{console.error(e);process.exitCode=1});

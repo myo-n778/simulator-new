@@ -63,12 +63,13 @@ async function verify() {
     const urls = await p.evaluate(() => [
       ...new Set([...document.querySelectorAll(".sim-card a")].map((a) => a.href)),
     ]);
-    const canonical = (href) => href.replace(/\/index\.html(?=#|$)/, "/");
+    const canonical = (href) => href.replace(/\/index\.html(?=[?#]|$)/, "/");
     const want = versions.concat(labCourses.map(c=>({...c,key:c.id})))
       .filter((v) => !v.key.endsWith("-archive"))
       .map((v) => canonical(new URL(v.route, base).href));
     assert.deepEqual([...new Set(urls.map(canonical))].sort(), [...new Set(want)].sort());
     out.links = urls.length;
+    await p.waitForFunction(() => typeof window.drawPhysicsPreview === "function");
     // Render every catalog figure, including those below the fold.
     const blank = await p.evaluate(() =>
       [...document.querySelectorAll(".preview")]
