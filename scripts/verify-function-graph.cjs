@@ -62,6 +62,14 @@ async function exerciseLoader(page, url, fail) {
       assert.equal(await p.textContent('#fx0'), '1.841');
       await p.click('#drawBtn');
     } else {
+      // Plain π fractions must still be usable while the full parser is in flight.
+      await p.check('#piStep');
+      await p.click('[data-for="x0"] [title="pi/3"]');
+      await p.click('[data-spin="x0"][data-d="-1"]');
+      assert.equal(await p.inputValue('#x0'), 'π/4');
+      await p.waitForFunction(() => document.getElementById('fdx0').textContent === '2.278');
+      assert.equal(await p.evaluate(() => !!window.math), false);
+      await p.click('#resetBtn');
       await p.fill('#fnInput', 'x^3-3*x');
       await p.locator('#plot[aria-busy="true"]').waitFor({ state: 'attached' });
       await p.fill('#fnInput', 'cos(x)');
@@ -129,6 +137,8 @@ browser(async ({ page, errors }) => {
           f: $('fx0').textContent,
           slope: $('fdx0').textContent,
           integral: $('intVal').textContent,
+          area: $('intAbsVal').textContent,
+          interval: $('intBounds').textContent,
           tex: [...document.querySelectorAll('.katex annotation')].map((el) => el.textContent),
           n: plots[0].x.length,
           markers: plots.slice(2).map((g) => g.x),
@@ -144,7 +154,13 @@ browser(async ({ page, errors }) => {
       near(a.curveError, 0);
       near(a.tangentError, 0);
       near(a.markers[0][0], -0.8767262154);
-      assert.deepEqual([a.f, a.slope, a.integral], ['1.841', '2.54', '12.335']);
+      // The odd sine term cancels on [-π, π]. Do not accept a stale integral over [0, π].
+      const initialIntegral = (2 * Math.PI ** 3 / 3).toFixed(3);
+      assert.deepEqual([a.f, a.slope, a.integral, a.area, a.interval],
+        ['1.841', '2.54', initialIntegral, '20.942', '-π → π']);
+      await $('drawBtn').click();
+      await stable();
+      assert.equal(await $('intVal').textContent(), initialIntegral);
       assert.equal(a.tex.length, 3);
       const contact = () =>
         p.evaluate(() => {
@@ -171,7 +187,16 @@ browser(async ({ page, errors }) => {
       assert.equal(requests.length, 1);
       await set('piStep', true);
       await $('x0').press('ArrowUp');
-      near(+(await $('x0').inputValue()), 0.1 + Math.PI / 12);
+      assert.equal(await $('x0').inputValue(), '0.1+π/12');
+      await stable();
+      near((await contact())[0], 0.1 + Math.PI / 12);
+      await $('x0').press('ArrowDown');
+      assert.equal(await $('x0').inputValue(), '0.1');
+      await set('x0', 'pi/3');
+      await $('x0').press('ArrowDown');
+      assert.equal(await $('x0').inputValue(), 'π/4');
+      await expectText('fdx0', '2.278');
+      near((await contact())[0], Math.PI / 4);
       await set('showTangent', false);
       assert(!(await data()).includes('接線'));
       assert.equal(await contact(), undefined);
@@ -205,6 +230,27 @@ browser(async ({ page, errors }) => {
       await expectText('fx0', '0');
       await expectText('fdx0', '-3');
       await p.locator('#sec-int summary').click();
+      // Check a reversed interval, a singleton and a signed integrand in each rule.
+      await set('fnInput', 'x');
+      for (const rule of ['simpson', 'trapezoid']) {
+        await set('quadRule', rule);
+        for (const [lo, hi, value, area] of [
+          [0, 1, '0.5', '0.5'], [1, 0, '-0.5', '0.5'], [1, 1, '0', '0'],
+          [-1, 1, '0', '1'], [0, -1, '0.5', '0.5'], [-1, 0, '-0.5', '0.5'],
+        ]) {
+          await set('intA', String(lo));
+          await set('intB', String(hi));
+          assert.equal(await $('intVal').textContent(), value);
+          assert.equal(await $('intAbsVal').textContent(), area);
+          assert.equal(await $('intBounds').textContent(), lo + ' → ' + hi);
+          assert.equal((await data()).includes('積分区間'), lo !== hi);
+        }
+      }
+      await set('intA', '');
+      assert.equal(await $('intVal').textContent(), '—');
+      assert(!(await data()).includes('積分区間'));
+      await set('fnInput', 'x^3-3*x');
+      await set('quadRule', 'simpson');
       await set('intA', '0');
       await set('intB', '1');
       await expectText('intVal', '-1.25');
@@ -215,6 +261,10 @@ browser(async ({ page, errors }) => {
       await expectText('intVal', '-1.25');
       await set('lockIntRange', true);
       assert(await $('intB').isDisabled());
+      assert(await $('solveArea').isDisabled());
+      assert(await p.locator('[data-spin="intA"]').first().isDisabled());
+      assert(await p.locator('[data-for="intB"] button').first().isDisabled());
+      assert.equal(await $('intBounds').textContent(), '-2 → 2');
       await expectText('intVal', '0');
       await set('lockIntRange', false);
       await set('shadeArea', false);
@@ -225,6 +275,27 @@ browser(async ({ page, errors }) => {
       await $('solveArea').click();
       await p.waitForFunction(() => document.querySelector('#areaSolveMsg .ok'));
       near(+(await $('intB').inputValue()), 2, 1e-4);
+      await set('fnInput', '1');
+      await set('intA', '1');
+      await set('areaDir', 'left');
+      await set('areaAbs', true);
+      await set('areaMaxSpan', '1');
+      await set('targetArea', '1');
+      await $('solveArea').click();
+      await expectText('intVal', '-1');
+      await expectText('intAbsVal', '1');
+      near(+(await $('intB').inputValue()), 0, 1e-4);
+      await set('targetArea', '0');
+      await $('solveArea').click();
+      await expectText('intVal', '0');
+      assert.equal(await $('intB').inputValue(), '1');
+      await set('targetArea', '-1');
+      await $('solveArea').click();
+      assert.match(await $('areaSolveMsg').textContent(), /0以上/);
+      await set('areaAbs', false);
+      await $('solveArea').click();
+      await expectText('intVal', '-1');
+      await expectText('intAbsVal', '1');
       await set('xtickMode', 'frac');
       await set('xtickMode', 'num');
       await set('xtickMode', 'pi');
@@ -242,6 +313,9 @@ browser(async ({ page, errors }) => {
       await $('resetBtn').click();
       await expectText('fx0', '1.841');
       await expectText('fdx0', '2.54');
+      await expectText('intVal', initialIntegral);
+      await expectText('intAbsVal', '20.942');
+      await expectText('intBounds', '-π → π');
       await $('errorBox').waitFor({ state: 'hidden' });
       await set('plotH', '420');
       await set('uiScale', '1.1');

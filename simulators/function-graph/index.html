@@ -12,20 +12,19 @@
   :root{--bg:#0f1117;--panel:#161a22;--text:#e6e9ef;--muted:#a0a7b4;--accent:#6cb5ff;--warn:#ffb86b;--ok:#7dd3fc;--ui-scale:1;--plot-h:360px}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,"Hiragino Kaku Gothic ProN",Meiryo,Arial,sans-serif}
-  #root{transform:scale(var(--ui-scale));transform-origin:0 0;width:calc(100%/var(--ui-scale))}
+  #root{container:graph / inline-size;transform:scale(var(--ui-scale));transform-origin:0 0;width:calc(100%/var(--ui-scale))}
   header{padding:6px 10px;border-bottom:1px solid #22242c;display:flex;align-items:center;gap:8px}
   header .title{font-weight:700;font-size:13px}
   header .right{margin-left:auto;display:flex;gap:8px;align-items:center}
   select.small{background:#0f1320;color:var(--text);border:1px solid #2a2f3d;border-radius:8px;padding:4px 6px;font-size:12px}
-  .wrap{display:grid;grid-template-columns:260px 1fr;gap:8px;padding:8px}
+  .wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:8px;padding:8px}
+  .wrap>div{min-width:0}
   .card{background:var(--panel);border:1px solid #232736;border-radius:10px;padding:8px}
   .card h3{margin:0 0 6px 0;color:var(--muted);font-size:12px;font-weight:700}
   .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-  .vblock{display:block;margin-bottom:8px}
   label{font-size:12px;color:var(--muted)}
   input[type="text"], select{background:#0f1320;color:var(--text);border:1px solid #2a2f3d;border-radius:8px;padding:6px 8px;font-size:13px;outline:none}
   input.bad{border-color:#e87979}
-  input.spin{padding-right:36px}
   input.short{width:120px}
   input.xshort{width:110px}
   button{background:var(--accent);color:#0b1020;border:none;border-radius:8px;padding:6px 8px;font-weight:700;cursor:pointer;font-size:12px}
@@ -41,10 +40,6 @@
   /* x0 pill を数値情報のサイズに合わせる */
   .numinfo .pill { font-size:13px; font-weight:500; color:inherit; background:transparent; border:0; padding:0; }
 
-  /* クイック入力の極小化 */
-  .pi-quick{display:inline-flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;margin-top:4px}
-  .pi-quick button{background:#0f1320;border:1px solid #2a2f3d;color:var(--text);padding:1px 4px;border-radius:6px;font-size:10px;line-height:1.2;min-width:auto}
-
   .folded .side{display:none}
   .folded .wrap{grid-template-columns:1fr}
 
@@ -54,20 +49,52 @@
   .chev{display:inline-block;transition:.2s transform}
   details[open] .chev{transform:rotate(90deg)}
 
-  .spinbox{position:relative;display:inline-block}
-  .spinbox .spinbtns{position:absolute;right:3px;top:3px;display:flex;flex-direction:column;gap:2px}
-  .spinbox .spinbtns button{width:22px;height:15px;line-height:10px;padding:0;font-size:10px}
+  /* 増減ボタンとπなどの定数ボタンを別の領域に置く。 */
+  .side{container-type:inline-size;min-width:0}
+  .vblock :is(input,button){min-height:34px}
+  .pi-quick button{background:#0f1320;border:1px solid #38465d;color:var(--text)}
+  .vblock :is(input,button):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .vblock{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:6px;margin-bottom:10px}
+  #root .vblock label{font-size:13px;font-weight:600}
+  .spinbox,.spinbtns{display:flex;gap:4px;min-width:0}
+  .spinbtns{flex:none}
+  #root .spinbox input{flex:1;min-width:0;padding:5px 6px}
+  #root .spinbtns button{min-width:36px;padding:0;font-size:14px;color:#0b1020}
+  .pi-quick{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  #root .pi-quick button{min-width:0;padding:0 1px;font-size:14px;font-weight:600;white-space:nowrap}
+  @container (max-width:248px){
+    .vblock{grid-template-columns:minmax(0,1fr)}
+    .side .row>*{max-width:100%}
+    .pi-quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @container (max-width:184px){
+    .spinbox{flex-direction:column}
+    #root .spinbox input{width:100%}
+    .spinbtns button{flex:1}
+    .pi-quick{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @container (min-width:620px){
+    .vblock{grid-template-columns:max-content minmax(0,260px) minmax(0,380px);column-gap:10px}
+    .pi-quick{grid-column:3}
+  }
   .footer{padding:8px 10px;color:var(--muted);font-size:11px}
   .results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
   .results .card{min-width:0}
   .numinfo,.hint,#errText{overflow-wrap:anywhere}
-  @media (max-width:1100px){ .wrap{grid-template-columns:minmax(0,1fr)} }
+  @media (max-width:899px){ .wrap{grid-template-columns:minmax(0,1fr)} }
+  /* 表示設定で大きく拡大した場合は、実際に使える幅でも判定する。 */
+  @container graph (max-width:779px){ .wrap{grid-template-columns:minmax(0,1fr)} }
+  /* 左側で積分の端点を調整しても、図と計算結果が一緒に見えるようにする。 */
+  @media (min-width:900px) and (min-height:600px){
+    @container graph (min-width:780px){
+      .graph-panel-stack{align-self:start;position:sticky;top:68px}
+    }
+  }
   @media (max-width:720px){
     #root header,#root header .right{flex-wrap:wrap}
     #root header .right{margin-left:0;gap:6px;min-width:0}
     #root header label{display:grid;gap:3px}
     .results{grid-template-columns:minmax(0,1fr)}
-    .pi-quick{max-width:100%}
   }
 </style>
 </head>
@@ -134,7 +161,7 @@
     <summary>第2関数 g(x)（任意：初期非表示）</summary>
     <div class="row" style="display:flex;gap:8px;align-items:center;margin-top:6px;">
       <label for="fn2Input" style="min-width:48px;">g(x)=</label>
-      <input id="fn2Input" type="text" placeholder="例: sin(2*x) or x^3" style="flex:1;min-width:180px;">
+      <input id="fn2Input" type="text" placeholder="例: sin(2*x) or x^3" style="flex:1;min-width:min(180px,100%);">
       <label class="chk" style="display:flex;align-items:center;gap:6px;">
         <input type="checkbox" id="showG"> グラフに表示
       </label>
@@ -149,14 +176,26 @@
         <details id="sec-range" open>
           <summary><span class="chev">▶</span> x 範囲・基本操作</summary>
           <div class="vblock" style="margin-top:6px">
-            <label>x最小</label>
-            <div class="spinbox"><input id="xmin" class="spin short" type="text" value="-pi"><div class="spinbtns"><button data-spin="xmin" data-d="+1">▲</button><button data-spin="xmin" data-d="-1">▼</button></div></div>
-            <div class="pi-quick" data-for="xmin"></div>
+            <label for="xmin">x最小</label>
+            <div class="spinbox">
+              <input id="xmin" class="spin short" type="text" value="-pi">
+              <div class="spinbtns">
+                <button data-spin="xmin" data-d="+1" type="button" aria-label="x最小を増やす">▲</button>
+                <button data-spin="xmin" data-d="-1" type="button" aria-label="x最小を減らす">▼</button>
+              </div>
+            </div>
+            <div class="pi-quick" data-for="xmin" role="group" aria-label="x最小の定数入力"></div>
           </div>
           <div class="vblock">
-            <label>x最大</label>
-            <div class="spinbox"><input id="xmax" class="spin short" type="text" value="pi"><div class="spinbtns"><button data-spin="xmax" data-d="+1">▲</button><button data-spin="xmax" data-d="-1">▼</button></div></div>
-            <div class="pi-quick" data-for="xmax"></div>
+            <label for="xmax">x最大</label>
+            <div class="spinbox">
+              <input id="xmax" class="spin short" type="text" value="pi">
+              <div class="spinbtns">
+                <button data-spin="xmax" data-d="+1" type="button" aria-label="x最大を増やす">▲</button>
+                <button data-spin="xmax" data-d="-1" type="button" aria-label="x最大を減らす">▼</button>
+              </div>
+            </div>
+            <div class="pi-quick" data-for="xmax" role="group" aria-label="x最大の定数入力"></div>
           </div>
           <div class="row">
             <label><input type="checkbox" id="piStep"> πステップ（↑↓/ボタンで ±π/12）</label>
@@ -169,11 +208,17 @@
 
       <div class="card">
         <details id="sec-ref" open>
-          <summary><span class="chev">▶</span> 参照点・導線（初期全ON）</summary>
+          <summary><span class="chev">▶</span> 参照点・接線・マーカー</summary>
           <div class="vblock" style="margin-top:6px">
-            <label>参照点 x₀</label>
-            <div class="spinbox"><input id="x0" class="spin xshort" type="text" value="1"><div class="spinbtns"><button data-spin="x0" data-d="+1">▲</button><button data-spin="x0" data-d="-1">▼</button></div></div>
-            <div class="pi-quick" data-for="x0"></div>
+            <label for="x0">参照点 x₀</label>
+            <div class="spinbox">
+              <input id="x0" class="spin xshort" type="text" value="1">
+              <div class="spinbtns">
+                <button data-spin="x0" data-d="+1" type="button" aria-label="参照点 x₀を増やす">▲</button>
+                <button data-spin="x0" data-d="-1" type="button" aria-label="参照点 x₀を減らす">▼</button>
+              </div>
+            </div>
+            <div class="pi-quick" data-for="x0" role="group" aria-label="参照点 x₀の定数入力"></div>
           </div>
           <div class="row">
             <label><input type="checkbox" id="showTangent" checked> 接線を描画</label>
@@ -195,14 +240,26 @@
             <label><input type="checkbox" id="lockIntRange"> a,b を x範囲にロック</label>
           </div>
           <div class="vblock">
-            <label>a</label>
-            <div class="spinbox"><input id="intA" class="spin xshort" type="text" value="0"><div class="spinbtns"><button data-spin="intA" data-d="+1">▲</button><button data-spin="intA" data-d="-1">▼</button></div></div>
-            <div class="pi-quick" data-for="intA"></div>
+            <label for="intA">a</label>
+            <div class="spinbox">
+              <input id="intA" class="spin xshort" type="text" value="-pi">
+              <div class="spinbtns">
+                <button data-spin="intA" data-d="+1" type="button" aria-label="aを増やす">▲</button>
+                <button data-spin="intA" data-d="-1" type="button" aria-label="aを減らす">▼</button>
+              </div>
+            </div>
+            <div class="pi-quick" data-for="intA" role="group" aria-label="aの定数入力"></div>
           </div>
           <div class="vblock">
-            <label>b</label>
-            <div class="spinbox"><input id="intB" class="spin xshort" type="text" value="pi"><div class="spinbtns"><button data-spin="intB" data-d="+1">▲</button><button data-spin="intB" data-d="-1">▼</button></div></div>
-            <div class="pi-quick" data-for="intB"></div>
+            <label for="intB">b</label>
+            <div class="spinbox">
+              <input id="intB" class="spin xshort" type="text" value="pi">
+              <div class="spinbtns">
+                <button data-spin="intB" data-d="+1" type="button" aria-label="bを増やす">▲</button>
+                <button data-spin="intB" data-d="-1" type="button" aria-label="bを減らす">▼</button>
+              </div>
+            </div>
+            <div class="pi-quick" data-for="intB" role="group" aria-label="bの定数入力"></div>
           </div>
           <div class="row">
             <label>方式</label>
@@ -210,11 +267,11 @@
             <label><input type="checkbox" id="shadeArea" checked> 面積を塗りつぶし</label>
           </div>
           <div class="row">
-            <label>面積→区間（a固定） 目標 A</label>
+            <label for="targetArea">目標値 A（a を固定）</label>
             <input id="targetArea" class="xshort" type="text" placeholder="例: 1">
             <label>方向</label>
             <select id="areaDir"><option value="right">右へ</option><option value="left">左へ</option></select>
-            <label><input type="checkbox" id="areaAbs"> 絶対面積</label>
+            <label><input type="checkbox" id="areaAbs"> 面積を使う（オフは定積分）</label>
             <label>上限 |b−a|</label>
             <input id="areaMaxSpan" class="xshort" type="text" value="4*pi">
             <button id="solveArea" class="ghost">b を求める</button>
@@ -230,7 +287,7 @@
     </div>
 
     <!-- 右：グラフと結果 -->
-    <div>
+    <div class="graph-panel-stack">
       <div class="card">
         <h3>グラフ</h3>
         <div id="calcStatus" role="status" class="hint"></div>
@@ -255,8 +312,9 @@
           </div>
           <hr style="border:0;border-top:1px solid #232736;margin:6px 0"/>
           <div class="numinfo">
-            ∫[a,b] f(x) dx ≈ <span id="intVal">-</span> （<span id="intNote"></span>）
-            ／ 面積 |f| ≈ <span id="intAbsVal">-</span>
+            <div>積分区間（a → b）　<span id="intBounds">−π → π</span></div>
+            <div>定積分 <math><msubsup><mo>∫</mo><mi>a</mi><mi>b</mi></msubsup><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mi>d</mi><mi>x</mi></math> ≈ <strong id="intVal">—</strong>（<span id="intNote"></span>）</div>
+            <div>面積（曲線と x 軸の間）≈ <strong id="intAbsVal">—</strong></div>
           </div>
 <div class="numinfo" id="extListBox">極値：<span id="extList" class="muted">（未計算）</span></div>
 <div class="numinfo" id="inflListBox">変曲：<span id="inflList" class="muted">（未計算）</span></div>
@@ -278,6 +336,6 @@
 
 <script src="../../assets/vendor/plotly-basic-2.35.2.min.js"></script>
 <script src="../../assets/vendor/katex-0.18.2.min.js" integrity="sha384-IHT6Yddb0KLCzZaxQ/so1j3xkJ8R6hOkCR06ma9NDHGn0Z4ClKcGtQ6qqsflRPxR" crossorigin="anonymous"></script>
-<script src="./graph.js"></script>
+<script src="./graph.js?v=20261230-1"></script>
 </body>
 </html>

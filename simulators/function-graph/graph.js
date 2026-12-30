@@ -112,7 +112,8 @@
       btn.addEventListener('click', () => {
         const forId = container.getAttribute('data-for');
         const el = $(forId);
-        el.value = b.val;
+        if (el.disabled) return;
+        el.value = $('piStep').checked ? b.label : b.val;
         triggerInput(el);
       });
       container.appendChild(btn);
@@ -142,8 +143,6 @@
     xmin: -Math.PI,
     xmax: Math.PI,
     x0: 1,
-    a: null,
-    b: null,
     quad: 'simpson',
     shade: true,
     showTangent: true,
@@ -153,7 +152,6 @@
     showF: true,
     showF1: true,
     showF2: true,
-    piStep: false,
     snapEnable: true,
     fitToTangent: false,
     candidates: [],
@@ -217,18 +215,55 @@
     return mathPending;
   }
 
+  // 入力欄では π の係数を分数のまま加減する。数値の出発点（1 など）も保つ。
+  function parsePiInput(text) {
+    const s = text.trim().replaceAll('−', '-');
+    const match = /^(?:([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?=[+-]))?([+-]?)(?:(\d+)\*?)?(?:pi|π)(?:\/(\d+))?$/i.exec(s);
+    if (!match) return null;
+    const base = Number(match[1] ?? 0);
+    const p = (match[2] === '-' ? -1 : 1) * Number(match[3] ?? 1);
+    const q = Number(match[4] ?? 1);
+    if (!Number.isFinite(base) || !Number.isSafeInteger(p) || !Number.isSafeInteger(q) || !q) return null;
+    return { base, p, q };
+  }
+
+  function piText({ base = 0, p, q }) {
+    if (!p) return String(base);
+    const divisor = gcd(p, q);
+    const n = Math.abs(p) / divisor;
+    const d = q / divisor;
+    const sign = p < 0 ? '-' : base ? '+' : '';
+    return (base ? String(base) : '') + sign + (n === 1 ? '' : n) + 'π' + (d === 1 ? '' : '/' + d);
+  }
+
+  function exactPi(x) {
+    // スナップ用の近似値で、手入力した値を丸めない。
+    if (!Number.isFinite(x) || Math.abs(x) > 1e8) return null;
+    return nearestPiRational(x, 4 * Number.EPSILON * Math.abs(x / Math.PI));
+  }
+
+  function stepPi(text, value, direction) {
+    const { base = 0, p, q } = parsePiInput(text) ?? exactPi(value) ?? { base: value, p: 0, q: 1 };
+    const common = gcd(q, 12);
+    const denominator = q * (12 / common);
+    const numerator = p * (12 / common) + direction * (q / common);
+    if (!Number.isSafeInteger(numerator) || !Number.isSafeInteger(denominator)) {
+      return String(value + direction * Math.PI / 12);
+    }
+    return piText({ base, p: numerator, q: denominator });
+  }
+
   function literal(text) {
-    const s = text.trim();
-    if (s === 'pi' || s === '+pi') return Math.PI;
-    if (s === '-pi') return -Math.PI;
+    const s = text.trim().replaceAll('−', '-');
     if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s)) return Number(s);
-    return NaN;
+    const parts = parsePiInput(s);
+    return parts ? parts.base + (parts.p * Math.PI) / parts.q : NaN;
   }
   function evalExprToNumber(text) {
     const n = literal(text);
     if (Number.isFinite(n)) return n;
     try {
-      const value = math.evaluate(text, { pi: Math.PI, e: Math.E });
+      const value = math.evaluate(text.replaceAll('π', 'pi').replaceAll('−', '-'), { pi: Math.PI, e: Math.E });
       if (Number.isFinite(value)) return value;
     } catch (_) {}
     return NaN;
@@ -855,8 +890,6 @@
       const xmax = currentNumeric('xmax');
       let x0_in = currentNumeric('x0');
       if (Math.abs(x0_in) < 1e-8) x0_in = 0; // 参照点 実質0
-      const aIn = currentNumeric('intA');
-      const bIn = currentNumeric('intB');
 
       if (
         !(
@@ -872,34 +905,19 @@
       state.xmin = xmin;
       state.xmax = xmax;
       state.xtickMode = $('xtickMode').value;
-      // 初期 a,b は [xmin,xmax]
-      if (state.a === null || state.b === null) {
-        state.a = xmin;
-        state.b = xmax;
-        $('intA').value = String(xmin);
-        $('intB').value = String(xmax);
-      }
-
+      // 表示中の端点をそのまま使う。ロック時も数式の表記を維持する。
       const locked = $('lockIntRange').checked;
       if (locked) {
-        state.a = xmin;
-        state.b = xmax;
-        $('intA').value = String(xmin);
-        $('intB').value = String(xmax);
-        $('intA').disabled = true;
-        $('intB').disabled = true;
-      } else {
-        $('intA').disabled = false;
-        $('intB').disabled = false;
-        if (Number.isFinite(aIn)) state.a = aIn;
-        if (Number.isFinite(bIn)) state.b = bIn;
+        $('intA').value = $('xmin').value;
+        $('intB').value = $('xmax').value;
       }
+      const a = locked ? xmin : currentNumeric('intA');
+      const b = locked ? xmax : currentNumeric('intB');
 
       state.x0 = Number.isFinite(x0_in) ? x0_in : (xmin + xmax) / 2;
       state.quad = $('quadRule').value;
       state.shade = $('shadeArea').checked;
       state.showTangent = $('showTangent').checked;
-      state.piStep = $('piStep').checked;
       state.snapEnable = $('snapEnable').checked;
       state.fitToTangent = document.getElementById('fitToTangent')
         ? document.getElementById('fitToTangent').checked
@@ -934,16 +952,19 @@
       const data = [];
       // area shading（塗りつぶしはセクション開時のみ）
       const intOpen = $('sec-int').open;
-      const A = Math.min(state.a, state.b),
-        B = Math.max(state.a, state.b);
-      let intVal = NaN,
-        intNote = '',
-        intAbs = NaN;
-      if (Number.isFinite(A) && Number.isFinite(B) && A < B) {
+      // 区間の向きは定積分の符号だけに反映する。面積と塗りつぶしは左右共通。
+      const A = Math.min(a, b), B = Math.max(a, b);
+      let intVal = NaN, intAbs = NaN;
+      let intNote = state.quad === 'simpson' ? 'Simpson' : '台形則';
+      if (!Number.isFinite(A) || !Number.isFinite(B)) {
+        intNote = 'a・b を確認';
+      } else if (a === b) {
+        intVal = intAbs = 0;
+        intNote = 'a = b';
+      } else {
         const result = areas(primary, A, B, state.quad);
-        intVal = result.value;
+        intVal = a < b ? result.value : -result.value;
         intAbs = result.absolute;
-        intNote = state.quad === 'simpson' ? 'Simpson' : '台形則';
         if (intOpen && state.shade) {
           if (!result.shading) {
             const n = 360;
@@ -964,13 +985,15 @@
           });
         }
       }
-      $('intVal').textContent = Number.isFinite(intVal) ? fmt(intVal) : '-';
+      const endpoint = (id, v) => {
+        if (!Number.isFinite(v)) return '—';
+        const parts = parsePiInput($(id).value) ?? exactPi(v);
+        return parts ? piText(parts) : String(fmt(v));
+      };
+      $('intBounds').textContent = endpoint('intA', a) + ' → ' + endpoint('intB', b);
+      $('intVal').textContent = Number.isFinite(intVal) ? fmt(intVal) : '—';
       $('intNote').textContent = intNote;
-      $('intAbsVal').textContent = Number.isFinite(intAbs)
-        ? fmt(intAbs)
-        : Number.isFinite(A) && Number.isFinite(B) && A < B
-          ? '-'
-          : '—';
+      $('intAbsVal').textContent = Number.isFinite(intAbs) ? fmt(intAbs) : '—';
 
       data.push({
         x: xs,
@@ -1183,7 +1206,8 @@
       if (!pt) return;
       const snap = state.snapEnable ? nearestSnap(pt.x) : null;
       const xPick = snap ? snap.x : pt.x;
-      $('x0').value = String(xPick);
+      const parts = $('piStep').checked && exactPi(xPick);
+      $('x0').value = parts ? piText(parts) : String(xPick);
       triggerInput($('x0'));
     });
   }
@@ -1227,6 +1251,9 @@
   }
 
   // ====== Area inverse solve ======
+  for (const id of ['fnInput', 'intA', 'intB', 'targetArea', 'areaMaxSpan', 'areaDir', 'areaAbs']) {
+    $(id).addEventListener('input', () => { $('areaSolveMsg').textContent = ''; });
+  }
   $('solveArea').addEventListener('click', async () => {
     if (!window.math) {
       try {
@@ -1236,6 +1263,7 @@
         return;
       }
     }
+    if ($('lockIntRange').checked) return;
     const A = evalExprToNumber($('targetArea').value);
     const a = currentNumeric('intA');
     if (!Number.isFinite(A) || !Number.isFinite(a)) {
@@ -1244,6 +1272,10 @@
     }
     const dir = $('areaDir').value;
     const abs = $('areaAbs').checked;
+    if (abs && A < 0) {
+      $('areaSolveMsg').textContent = '面積には0以上の値を指定してください。';
+      return;
+    }
     const maxSpan = evalExprToNumber($('areaMaxSpan').value);
     if (!(Number.isFinite(maxSpan) && maxSpan > 0)) {
       $('areaSolveMsg').textContent = '上限 |b−a| を確認してください';
@@ -1252,31 +1284,20 @@
     if (!compileAll()) return;
     const f = primary.f;
     function F(b) {
-      if (abs) return integrate((x) => Math.abs(f(x)), a, b, 'simpson', 800);
-      else return integrate(f, a, b, 'simpson', 800);
+      if (abs) return integrate((x) => Math.abs(f(x)), Math.min(a, b), Math.max(a, b), 'simpson', 800);
+      return integrate(f, a, b, 'simpson', 800);
     }
-    const step0 = dir === 'right' ? +0.25 : -0.25;
-    let span = 0,
-      bv = a,
-      Fb = 0,
-      lo = a,
-      hi = a,
-      found = false;
-    for (let k = 0; k < 200; k++) {
-      span += Math.max(0.1, Math.abs(step0)) * Math.pow(1.15, k);
-      if (span > maxSpan) break;
-      bv = a + (dir === 'right' ? +span : -span);
-      Fb = F(bv);
-      if ((A >= 0 && Fb >= A) || (A < 0 && Fb <= A)) {
-        if (dir === 'right') {
-          lo = a;
-          hi = bv;
-        } else {
-          lo = bv;
-          hi = a;
-        }
+    // 左向きでも面積は非負。目標0なら端点は同じで、探索の上限も検査する。
+    let span = 0, lo = a, hi = a, found = A === 0;
+    for (let k = 0; !found && k < 200 && span < maxSpan; k++) {
+      span = Math.min(maxSpan, span + 0.25 * Math.pow(1.15, k));
+      const bv = a + (dir === 'right' ? span : -span);
+      const Fb = F(bv);
+      if (!Number.isFinite(Fb)) break;
+      if ((A > 0 && Fb >= A) || (A < 0 && Fb <= A)) {
+        lo = Math.min(a, bv);
+        hi = Math.max(a, bv);
         found = true;
-        break;
       }
     }
     if (!found) {
@@ -1287,24 +1308,28 @@
     function G(x) {
       return F(x) - A;
     }
-    let L = lo,
-      H = hi,
-      GL = G(L),
-      GH = G(H);
-    if (GL * GH > 0) {
+    let L = lo, H = hi;
+    let GL = G(L);
+    const GH = G(H);
+    if (!Number.isFinite(GL) || !Number.isFinite(GH) || GL * GH > 0) {
       $('areaSolveMsg').textContent = '収束のための区間が確保できません（関数形を確認）';
       return;
     }
-    for (let i = 0; i < 60; i++) {
+    if (GL === 0) H = L;
+    if (GH === 0) L = H;
+    for (let i = 0; i < 60 && L < H; i++) {
       const M = 0.5 * (L + H);
       const GM = G(M);
-      if (Math.abs(GM) < 1e-5) {
+      if (!Number.isFinite(GM)) {
+        $('areaSolveMsg').textContent = 'この区間では積分値を求められません。';
+        return;
+      }
+      if (Math.abs(GM) < 1e-8) {
         L = H = M;
         break;
       }
       if (GL * GM < 0) {
         H = M;
-        GH = GM;
       } else {
         L = M;
         GL = GM;
@@ -1312,10 +1337,26 @@
     }
     const bsol = 0.5 * (L + H);
     $('intB').value = String(bsol);
-    $('areaSolveMsg').innerHTML =
-      `<span class="ok">b≈${fmt(bsol)}（x≈${fmtXByMode(bsol)}）</span> で目標 A≈${fmt(A)} を満たしました（Simpson近似）`;
     triggerInput($('intB'));
+    const answer = document.createElement('span');
+    answer.className = 'ok';
+    answer.textContent = 'b ≈ ' + fmt(bsol);
+    $('areaSolveMsg').replaceChildren(answer, ' で' + (abs ? '面積' : '定積分') + ' ≈ ' + fmt(A) + '（Simpson近似）');
   });
+
+  function syncIntegralLock() {
+    const locked = $('lockIntRange').checked;
+    for (const id of ['intA', 'intB']) {
+      const field = $(id);
+      field.disabled = locked;
+      if (locked) field.classList.remove('bad');
+      field.closest('.vblock').querySelectorAll('button').forEach((btn) => (btn.disabled = locked));
+    }
+    $('solveArea').disabled = locked;
+    $('areaSolveMsg').textContent = '';
+  }
+  $('lockIntRange').addEventListener('change', syncIntegralLock);
+  syncIntegralLock();
 
   // 操作欄の値を初期値に戻し、表示設定と記録済みの比較画像は保持する。
   function resetGraph() {
@@ -1325,8 +1366,7 @@
     });
     $('quadRule').selectedIndex = $('areaDir').selectedIndex = 0;
     $('latexHint').style.display = 'none';
-    state.a = state.b = null;
-    $('areaSolveMsg').textContent = '';
+    syncIntegralLock();
     $('snapHint').textContent = $('snapBadge').textContent = '';
     scheduleRedraw();
   }
@@ -1370,6 +1410,15 @@
     if (event.key.toLowerCase() === 'z') resetGraph();
   });
 
+  $('piStep').addEventListener('change', () => {
+    if (!$('piStep').checked) return;
+    for (const el of document.querySelectorAll('input.spin')) {
+      const parts = parsePiInput(el.value);
+      if (parts) el.value = piText(parts);
+    }
+    scheduleRedraw();
+  });
+
   async function adjustSpin(id, dir) {
     const el = $(id);
     if (!window.math && !Number.isFinite(literal(el.value))) {
@@ -1381,9 +1430,8 @@
       }
     }
     const v = evalExprToNumber(el.value);
-    if (!Number.isFinite(v)) return;
-    const step = $('piStep').checked ? Math.PI / 12 : 0.1;
-    el.value = String(v + step * (dir > 0 ? +1 : -1));
+    if (!Number.isFinite(v) || el.disabled) return;
+    el.value = $('piStep').checked ? stepPi(el.value, v, dir) : String(v + dir * 0.1);
     triggerInput(el);
   }
   document.querySelectorAll('[data-spin]').forEach((btn) => {

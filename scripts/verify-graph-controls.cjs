@@ -1,8 +1,7 @@
-// The shared button height used to push ▼ across the π/3 key in the remake.
+// Check hit targets and graph visibility for both presentations, including the 900 px breakpoint.
 'use strict';
 const { browser, base, json, assert } = require('./experiments/runner.cjs');
 const ids = ['xmin', 'xmax', 'x0', 'intA', 'intB'];
-const url = new URL('simulators/function-graph/Remake-function-graph.html', base).href;
 
 // Inspect the actual hit targets, including the two ends of the row, after scaling.
 function inspectRows(ids) {
@@ -54,16 +53,31 @@ async function exercise(p, action) {
     const others = () => p.locator('.spin:not(#' + id + ')').evaluateAll((els) => els.map((el) => el.value));
     const before = await others();
     await use('[data-for="' + id + '"] [title="pi/3"]');
-    assert.equal(await p.inputValue('#' + id), 'pi/3');
+    assert.equal(await p.inputValue('#' + id), 'π/3');
     if (id === 'x0') await marker(Math.PI / 3);
     await use('[data-spin="' + id + '"][data-d="-1"]');
-    await near(id, Math.PI / 4);
+    assert.equal(await p.inputValue('#' + id), 'π/4');
     if (id === 'x0') await marker(Math.PI / 4);
     await use('[data-spin="' + id + '"][data-d="+1"]');
-    await near(id, Math.PI / 3);
+    assert.equal(await p.inputValue('#' + id), 'π/3');
     assert.deepEqual(await others(), before);
     if (id === 'xmax') await p.fill('#xmax', 'pi');
   }
+  await use('[data-for="x0"] [title="0"]');
+  await p.press('#x0', 'ArrowDown');
+  assert.equal(await p.inputValue('#x0'), '-π/12');
+  await marker(-Math.PI / 12);
+  await p.press('#x0', 'ArrowUp');
+  assert.equal(await p.inputValue('#x0'), '0');
+  await marker(0);
+  await p.fill('#x0', 'π/8');
+  await p.press('#x0', 'ArrowUp');
+  assert.equal(await p.inputValue('#x0'), '5π/24');
+  await marker(5 * Math.PI / 24);
+  await p.press('#x0', 'ArrowDown');
+  assert.equal(await p.inputValue('#x0'), 'π/8');
+  await use('[data-for="x0"] [title="2*pi"]');
+  assert.equal(await p.inputValue('#x0'), '2π');
   await use('#piStep');
   await use('[data-for="x0"] [title="2*pi"]');
   assert.equal(await p.inputValue('#x0'), '2*pi');
@@ -76,14 +90,49 @@ async function exercise(p, action) {
   assert(await p.locator('#errorBox').isHidden());
 }
 
-browser(async ({ page, errors }) => {
+async function checkLayout(page, file, remake) {
+  const url = new URL('simulators/function-graph/' + file, base).href;
   const p = await page(1360, 850, { hasTouch: true });
-  const layouts = [];
+  const layouts = [], columns = [];
   await p.goto(url);
   await p.waitForFunction(() => !!window.math?.parse && document.querySelector('#plot .js-line'), null, { timeout: 30000 });
   await p.evaluate(() => document.fonts.ready);
+  // First viewport, without expanding a panel or scrolling any input into view.
+  for (const width of [899, 900, 950, 1024, 1100, 1101]) {
+    await p.setViewportSize({ width, height: 768 });
+    await p.waitForFunction(() => {
+      const plot = document.getElementById('plot');
+      return Math.abs(plot.clientWidth - plot.querySelector('.main-svg').getBoundingClientRect().width) < 3;
+    });
+    const sizes = await p.evaluate(() => {
+      const rect = (sel) => document.querySelector(sel).getBoundingClientRect();
+      const plot = rect('#plot'), panel = rect('.side'), field = rect('#fnInput');
+      return { sideBySide: plot.left >= panel.right, height: plot.height, width: plot.width,
+        inView: plot.top >= 0 && plot.bottom <= innerHeight && field.top >= 0 && field.bottom <= innerHeight,
+        overflow: document.documentElement.scrollWidth - innerWidth };
+    });
+    assert.equal(sizes.sideBySide, width >= 900, file + ' ' + width);
+    assert(sizes.overflow <= 1);
+    if (width >= 900) assert(sizes.inView && sizes.height >= 359 && sizes.width > 520);
+    columns.push({ viewport: width, ...sizes });
+  }
   await p.click('#sec-int summary');
-  for (const width of [1360, 1101, 1100, 1024, 820, 768, 660, 390, 320]) {
+  await p.setViewportSize({ width: 1024, height: 768 });
+  for (const field of ['intA', 'intB']) {
+    const visible = await p.evaluate(async (field) => {
+      const input = document.getElementById(field);
+      input.scrollIntoView({ block: 'center' });
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const header = document.querySelector('.sim-shell-header').getBoundingClientRect().bottom;
+      const height = (el) => {
+        const r = el.getBoundingClientRect();
+        return Math.min(innerHeight, r.bottom) - Math.max(header, r.top);
+      };
+      return [height(input), height(document.getElementById('plot')), height(document.getElementById('intVal'))];
+    }, field);
+    assert(visible[0] > 0 && visible[1] > 180 && visible[2] > 0, field + ' visible heights ' + visible);
+  }
+  for (const width of [1360, 1101, 1100, 1024, 900, 899, 820, 768, 660, 390, 320]) {
     await p.setViewportSize({ width, height: 850 });
     for (const scale of ['1', '1.1', '0.9', '0.75', '0.6']) {
       await p.selectOption('#uiScale', scale);
@@ -97,7 +146,7 @@ browser(async ({ page, errors }) => {
   }
   // The page zoom is independent of the graph's own scale. Test them together.
   await p.selectOption('#uiScale', '1.1');
-  for (const zoom of ['150', '200']) {
+  for (const zoom of remake ? ['150', '200'] : []) {
     await p.evaluate((value) => {
       const select = document.querySelector('[data-remake-zoom-select]');
       select.value = value;
@@ -107,6 +156,15 @@ browser(async ({ page, errors }) => {
     assert.deepEqual(problems, [], zoom + '% page zoom ' + problems.join(', '));
     layouts.push({ width: 320, scale: '1.1', zoom });
   }
-  json('graph-controls', { url: p.url(), layouts, ids, actions: ['click', 'tap', 'ArrowDown'], errors });
-  console.log('Graph controls:', layouts.length, 'layouts, all five fields, click, tap and keyboard');
+  await p.close();
+  return { file, columns, layouts };
+}
+
+browser(async ({ page, errors }) => {
+  const versions = [
+    await checkLayout(page, 'index.html', false),
+    await checkLayout(page, 'Remake-function-graph.html', true),
+  ];
+  json('graph-controls', { versions, ids, actions: ['click', 'tap', 'ArrowUp', 'ArrowDown'], errors });
+  console.log('Graph controls:', versions.map((v) => v.layouts.length), 'layouts, two columns from 900px, all five fields');
 });
